@@ -251,6 +251,11 @@ button.danger{color:#b91c1c;border-color:#fca5a5}
 button.danger:hover{background:#fef2f2;border-color:#b91c1c}
 /* Print Styles for Monthly Report */
 @media print{
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  @page{size:A4;margin:12mm}
+  .app{display:block}
+  .kpi-grid{grid-template-columns:1fr 1.4fr!important}
+  .kbox,.bk,.t-bar,.st-tbl tr{break-inside:avoid}
   .top,.tabs,.no-print{display:none!important}
   body,.pg,.card{background:#fff!important;box-shadow:none!important;border:none!important;padding:0!important}
 }
@@ -645,7 +650,8 @@ function paintNav(){
           return `<details data-k="${esc(k2)}" ${isOpen(k2,cur)?'open':''}><summary>${navGroup==='sede'?SIS[sb.k].icon:'📍'} ${esc(sb.label)} <span style="opacity:.6;font-weight:400">(${sb.items.length})</span></summary>${sb.items.map(item).join('')}</details>`}).join('')}
       </details>`;
     }).join('')}
-    ${['SGA','SGSST'].filter(k=>!cl.mx.some(m=>sisOf(m)===k)).map(k=>`<button class="nv nv-add" data-a="addm" data-sis="${k}">＋ Crear matriz ${SIS[k].short}</button>`).join('')}
+    ${sedesList().flatMap(sd=>missingSis(sd).map(k=>`<button class="nv nv-add" data-a="addm" data-sis="${k}" data-sede="${esc(sd.l)}">＋ Crear ${SIS[k].short} · ${esc(sd.l)}</button>`)).join('')}
+    <button class="nv nv-add" data-a="newsede">＋ Nueva sede (SGA + SGSST)</button>
     <button class="nv nv-add" data-a="addm">＋ Nueva matriz</button>
     <div class="nv-sec">Seguimiento</div>
     <button class="nv ${tab==='cambios'?'on':''}" data-t="cambios">🔄 <span>Control de Actualizaciones</span><span class="nb">${nUpd}</span></button>
@@ -670,7 +676,7 @@ function mxCard(m,pm){
 }
 function renderHome(){
   const curPm=today().slice(0,7),lastPm=[...new Set(cl.mx.flatMap(m=>m.upd.map(u=>u.pm)).filter(p=>p&&p<=curPm))].sort().pop()||curPm;
-  const sedes=[];cl.mx.forEach(m=>{if(!sedes.some(x=>x.k===sedeKey(m)))sedes.push({k:sedeKey(m),l:sedeLbl(m)})});
+  const sedes=sedesList();
   const list=cl.mx.filter(m=>(!hSis||sisOf(m)===hSis)&&(!hSede||sedeKey(m)===hSede));
   const A=aggStats(list),bySis=k=>{const L=list.filter(m=>sisOf(m)===k);return L.length?aggStats(L):null};
   const sga=bySis('SGA'),sst=bySis('SGSST');
@@ -680,10 +686,10 @@ function renderHome(){
   <div class="home-hero">
     <div style="display:flex;gap:14px;align-items:center">
       <img src="${exportLogo()}" style="height:52px;background:#fff;border-radius:8px;padding:4px" alt="">
-      <div><h2>Panel de Matrices Legales</h2><div class="mu">${esc(cl.name)} · ${cl.mx.length} matriz(es) · ${sedes.length} sede(s)/ámbito(s) · Servicio ${esc(W.brand.name)}</div></div>
+      <div><h2>Panel de Matrices Legales</h2><div class="mu">${esc(cl.name)} · ${sedes.length} sede(s) · ${cl.mx.length} matriz(es): cada sede con su matriz SGA y SGSST · Servicio ${esc(W.brand.name)}</div></div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="pri" data-a="addm" style="background:#fff;color:#0b2545;border-color:#fff">＋ Nueva matriz</button>
+      <button class="pri" data-a="newsede" style="background:#fff;color:#0b2545;border-color:#fff">📍 ＋ Nueva sede</button>
       <button data-t="reporte" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)">📊 Reporte consolidado</button>
     </div>
   </div>
@@ -692,7 +698,7 @@ function renderHome(){
     <button class="pill ${hSis===''?'on':''}" data-a="hsis" data-v="">Todos (${cl.mx.length})</button>
     ${['SGA','SGSST'].map(k=>`<button class="pill ${hSis===k?'on':''}" data-a="hsis" data-v="${k}" style="${hSis!==k?`color:${SIS[k].color};border-color:${SIS[k].color}`:`background:${SIS[k].color};border-color:${SIS[k].color}`}">${SIS[k].icon} ${SIS[k].short} (${cl.mx.filter(m=>sisOf(m)===k).length})</button>`).join('')}
     <span style="width:1px;height:20px;background:var(--bd);margin:0 4px"></span>
-    <b style="font-size:12px;color:var(--navy)">Sede / ámbito:</b>
+    <b style="font-size:12px;color:var(--navy)">Sede:</b>
     <select id="hsede"><option value="">Todas</option>${sedes.map(x=>`<option value="${esc(x.k)}" ${hSede===x.k?'selected':''}>${esc(x.l)}</option>`).join('')}</select>
     <span style="width:1px;height:20px;background:var(--bd);margin:0 4px"></span>
     <b style="font-size:12px;color:var(--navy)">Agrupar:</b>
@@ -700,21 +706,24 @@ function renderHome(){
     <button class="pill ${navGroup==='sede'?'on':''}" data-a="navgrp" data-v="sede">Por sede</button>
   </div>
   <div class="hk">
-    <div style="--kc:#0b2545"><b>${pctTxt(A.pctObligTotal)}</b><span>Cumplimiento obligatorias (consolidado)</span></div>
+    ${hSis?`<div style="--kc:${SIS[hSis].color}"><b>${A.obligTotal?pctTxt(A.pctObligTotal):'—'}</b><span>${SIS[hSis].icon} Cumplimiento obligatorias ${SIS[hSis].short}${hSede?'':' (todas las sedes)'}</span></div>`
+    :`<div style="--kc:#0b2545"><b>${A.obligTotal?pctTxt(A.pctObligTotal):'—'}</b><span>Cumplimiento obligatorias (consolidado)</span></div>
     <div style="--kc:${SIS.SGA.color}"><b>${sga&&sga.obligTotal?pctTxt(sga.pctObligTotal):'—'}</b><span>🌿 SGA · Medio Ambiente</span></div>
-    <div style="--kc:${SIS.SGSST.color}"><b>${sst&&sst.obligTotal?pctTxt(sst.pctObligTotal):'—'}</b><span>🦺 SGSST · Seg. y Salud</span></div>
+    <div style="--kc:${SIS.SGSST.color}"><b>${sst&&sst.obligTotal?pctTxt(sst.pctObligTotal):'—'}</b><span>🦺 SGSST · Seg. y Salud</span></div>`}
     <div style="--kc:#22c55e"><b>${A.obligCumple}</b><span>Obligatorias que cumplen</span></div>
     <div style="--kc:#f59e0b"><b>${A.obligProc+A.obligNoCumple}</b><span>En proceso / No cumple</span></div>
     <div style="--kc:#64748b"><b>${A.obligSin}</b><span>Sin evaluar</span></div>
     <div style="--kc:#1d4e89"><b>${list.reduce((a,m)=>a+updMes(m,lastPm),0)}</b><span>Actualizaciones · ${cap(MESN[pmo])} ${py}</span></div>
   </div>
+  ${hSis||hSede?`<div class="mu" style="margin:-6px 0 10px">KPIs de: <b>${hSis?SIS[hSis].label:'SGA y SGSST'}</b> · ${hSede?esc((sedes.find(x=>x.k===hSede)||{}).l||''):'todas las sedes'} (${list.length} matriz/matrices)</div>`:''}
   ${list.length?groups.map(g=>{
     const gc=navGroup==='sede'?'#1d4e89':SIS[g.k].color;
     return `<div class="grp-h" style="--gc:${gc};color:${gc}">${navGroup==='sede'?'📍':SIS[g.k].icon} ${esc(g.label)}<span class="ln"></span></div>
-      ${g.subs.map(sb=>`<div class="sub-h">${navGroup==='sede'?SIS[sb.k].icon:'📍'} ${esc(sb.label)}</div><div class="mxg">${sb.items.map(m=>mxCard(m,lastPm)).join('')}</div>`).join('')}`;
+      ${navGroup==='sede'?`<div class="mxg" style="margin-top:4px">${g.subs.flatMap(sb=>sb.items).map(m=>mxCard(m,lastPm)).join('')}${(hSis?[]:missingSis({k:g.k})).map(k=>`<div class="mxc new" data-a="addm" data-sis="${k}" data-sede="${esc(g.label)}" role="button" style="color:${SIS[k].color}">＋ Crear matriz ${SIS[k].icon} ${SIS[k].short}<br><span style="font-weight:400;font-size:12px">para ${esc(g.label)}</span></div>`).join('')}</div>`
+        :g.subs.map(sb=>`<div class="sub-h">📍 ${esc(sb.label)}</div><div class="mxg">${sb.items.map(m=>mxCard(m,lastPm)).join('')}</div>`).join('')}`;
   }).join(''):'<p class="mu" style="padding:20px;text-align:center">No hay matrices con estos filtros.</p>'}
   <div class="grp-h" style="--gc:#94a3b8;color:#64748b">＋ Agregar<span class="ln"></span></div>
-  <div class="mxg">${['SGA','SGSST'].map(k=>`<div class="mxc new" data-a="addm" data-sis="${k}" role="button" style="color:${SIS[k].color}">＋ Nueva matriz ${SIS[k].icon} ${SIS[k].short}</div>`).join('')}</div>`;
+  <div class="mxg"><div class="mxc new" data-a="newsede" role="button" style="color:#1d4e89">📍 ＋ Nueva sede<br><span style="font-weight:400;font-size:12px">crea su matriz SGA y su matriz SGSST</span></div></div>`;
   $('#hsede').onchange=e=>{hSede=e.target.value;renderHome()};
 }
 
@@ -838,7 +847,7 @@ function render(keep){
       </div>
 
       <div class="kbox">
-        <h4><span>Indicadores Clave (KPIs)</span><button data-t="reporte" style="font-size:11px;padding:2px 7px">Ver Reporte Mensual →</button></h4>
+        <h4><span>Indicadores Clave (KPIs)</span><button data-a="repmx" data-k="${m.id}" style="font-size:11px;padding:3px 9px;background:#16a34a;border-color:#16a34a;color:#fff;font-weight:700">📊 Ver Reporte Mensual →</button></h4>
         <div class="donut-wrap">
           ${donutSVG(st,cl.color)}
           <div style="font-size:12px;line-height:1.6">
@@ -916,6 +925,7 @@ function render(keep){
     <button data-a="imp">Importar Excel Saint-Gobain…</button>
     <button data-a="paste">Pegar tabla…</button>
     <button class="pri" data-a="exp">⬇ Exportar (Excel / PDF)…</button>
+    <button data-a="dups" title="Buscar normas duplicadas">🔍 Duplicados${(()=>{const n=findDups(m).length;return n?` <b style="color:#b91c1c">(${n})</b>`:''})()}</button>
     <button data-a="mxprop" data-k="${m.id}" title="Nombre, sistema (SGA/SGSST), sede y color">✎ Propiedades</button>
     <button class="danger" data-a="delmx" data-k="${m.id}" title="Eliminar esta matriz">🗑</button>
   </div>
@@ -1159,11 +1169,18 @@ const SIS={
 };
 const sisOf=m=>m.sistema==='SGSST'||m.sistema==='SGA'?m.sistema:(/sst|45001|seguridad y salud|ocupacional/i.test((m.tipo||'')+' '+(m.nombre||''))?'SGSST':'SGA');
 const mxColor=m=>(m&&m.color)||(m&&sisOf(m)==='SGSST'?SIS.SGSST.def:(cl&&cl.color)||'#005eb8');
-const sedeLbl=m=>{const v=String(sedeOf(m)||'').trim();return !v||/^todas las sedes/i.test(v)?'Todas las sedes / Corporativo':v};
+const sedeLbl=m=>{const v=String(sedeOf(m)||'').trim();return !v||/^(todas las sedes|por definir)/i.test(v)?'Sede por asignar':v};
 const sedeKey=m=>nz(sedeLbl(m).replace(/^(planta|sede)\s+/i,''));
-let navGroup='sis',hSis='',hSede='';
-try{navGroup=localStorage.getItem('olati_navgrp')||'sis';if(localStorage.getItem('olati_navoff')==='1')document.body.classList.add('nav-off')}catch(e){}
+let navGroup='sede',hSis='',hSede='';
+try{navGroup=localStorage.getItem('olati_navgrp2')||'sede';if(localStorage.getItem('olati_navoff')==='1')document.body.classList.add('nav-off')}catch(e){}
 // Agrupa matrices por Sistema→Sede o Sede→Sistema
+const SEDES=['Arequipa','Huachipa','Puente Piedra','Villa El Salvador','Trujillo'];
+const SEDE_COL={SGA:['#1b7f3b','#0f7b6c','#2f9e44','#087f5b','#5c940d'],SGSST:['#e8590c','#d9480f','#f08c00','#c2255c','#e67700']};
+const sedeOrder=k=>{const i=SEDES.findIndex(x=>nz(x)===k);return i<0?99:i};
+const mxTitle=m=>`Matriz Legal ${sisOf(m)} - ${sedeLbl(m)}`;
+const stdName=(sis,sede)=>`Matriz Legal ${sis} - ${sede}`;
+const sedesList=()=>{const o=[];cl.mx.forEach(m=>{if(!o.some(x=>x.k===sedeKey(m)))o.push({k:sedeKey(m),l:sedeLbl(m)})});return o.sort((a,b)=>sedeOrder(a.k)-sedeOrder(b.k))};
+const missingSis=sede=>['SGA','SGSST'].filter(k=>!cl.mx.some(m=>sedeKey(m)===sede.k&&sisOf(m)===k));
 function groupMx(list,by){
   const g1=by==='sede'?m=>sedeKey(m):m=>sisOf(m),g2=by==='sede'?m=>sisOf(m):m=>sedeKey(m);
   const lab1=(k,m)=>by==='sede'?sedeLbl(m):SIS[k].label,lab2=(k,m)=>by==='sede'?SIS[k].label:sedeLbl(m);
@@ -1174,7 +1191,8 @@ function groupMx(list,by){
     let b=a.subs.find(x=>x.k===k2);if(!b)a.subs.push(b={k:k2,label:lab2(k2,m),items:[]});
     b.items.push(m);
   });
-  if(by!=='sede')out.sort((a,b)=>a.k==='SGA'?-1:1);
+  if(by!=='sede'){out.sort((a,b)=>a.k==='SGA'?-1:1);out.forEach(g=>g.subs.sort((a,b)=>sedeOrder(a.k)-sedeOrder(b.k)))}
+  else{out.sort((a,b)=>sedeOrder(a.k)-sedeOrder(b.k));out.forEach(g=>g.subs.sort((a,b)=>a.k==='SGA'?-1:1))}
   return out;
 }
 const pctTxt=v=>(v*100).toFixed(1)+'%';
@@ -1194,7 +1212,7 @@ const cMx=()=>cl.mx.find(x=>x.id===cMxId)||cl.mx[0];
 const rMx=()=>cl.mx.find(x=>x.id===rMxId)||repList()[0]||cl.mx[0];
 const repList=()=>rMxId==='*'?cl.mx.slice():rMxId==='*SGA'||rMxId==='*SGSST'?cl.mx.filter(x=>sisOf(x)===rMxId.slice(1)):[cl.mx.find(x=>x.id===rMxId)||cl.mx[0]];
 const actMx=()=>tab==='cambios'?cMx():tab==='reporte'?rMx():(cl.mx.find(x=>x.id===tab)||cl.mx[0]);
-const mxOpts=sel=>['SGA','SGSST'].map(sk=>{const L=cl.mx.filter(x=>sisOf(x)===sk);return L.length?`<optgroup label="${SIS[sk].icon} ${SIS[sk].label}">${L.map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.nombre)} · ${esc(sedeLbl(x))}</option>`).join('')}</optgroup>`:''}).join('');
+const mxOpts=sel=>['SGA','SGSST'].map(sk=>{const L=cl.mx.filter(x=>sisOf(x)===sk);return L.length?`<optgroup label="${SIS[sk].icon} ${SIS[sk].label}">${L.map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.nombre)}${nz(x.nombre).includes(nz(sedeLbl(x)))?'':' · '+esc(sedeLbl(x))}</option>`).join('')}</optgroup>`:''}).join('');
 
 function periodoLabel(y,mo,d){return d?`Hasta el ${+d} de ${MESN[mo]} del ${y}`:`Hasta ${MESN[mo]} del ${y}`}
 function parsePeriodo(s){
@@ -1389,6 +1407,8 @@ function ucellsX(u,i){
 
 function renderCambios(){
   const m=cMx();
+  document.documentElement.style.setProperty('--ac',mxColor(m));
+  $('#cpick').value=mxColor(m);
   m.upd.forEach(u=>completeUpd(m,u));
   const w0=$('.wrap'),sc=w0?[w0.scrollTop,w0.scrollLeft]:null;
   const pers=[...new Set(m.upd.map(u=>u.periodo))];
@@ -1414,7 +1434,7 @@ function renderCambios(){
         <div class="mu" style="margin-top:3px"><b>${m.upd.length}</b> registros · <b>${nLink}</b> vinculados a la matriz · <span class="auto" style="padding:0 5px;border:1px solid #f1e3a6">celdas en cursiva amarilla</span> = completadas automáticamente (${nAuto}); verifícalas y corrígelas si corresponde.</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start">
-        <button class="pri" data-a="newupd">＋ Registrar Actualización</button>
+        <button class="pri" data-a="newupd">＋ Registrar normativa</button>
         <button data-t="${m.id}">← Volver a la matriz</button>
       </div>
     </div>
@@ -1452,7 +1472,7 @@ function renderCambios(){
   const refocus=()=>{const i=$('#cq');i.focus();i.setSelectionRange(cQ.length,cQ.length)};
   $('#cq').oninput=e=>{cQ=e.target.value.toLowerCase();clearTimeout(window._cq);window._cq=setTimeout(()=>{renderCambios();refocus()},300)};
   $('#cper').onchange=e=>{cPer=e.target.value;renderCambios()};
-  $('#cmx').onchange=e=>{cMxId=e.target.value;cQ='';cPer='';cEx='';cEv='';cFilt={};renderCambios()};
+  $('#cmx').onchange=e=>{cMxId=e.target.value;cQ='';cPer='';cEx='';cEv='';cFilt={};render()};
   $('#cex').onchange=e=>{cEx=e.target.value;renderCambios()};
   $('#cev').onchange=e=>{cEv=e.target.value;renderCambios()};
 }
@@ -1502,14 +1522,14 @@ function updModal(m0,editIdx){
   if(isNew){u.pm=now.slice(0,7);u.pd=''}else completeUpd(m,u);
   const [py,pm]=u.pm.split('-');
   const reqs=m.rows.filter(r=>r.t==='r'),secs=m.rows.filter(r=>r.t==='s');
-  const X=[['tema','Tema'],['aspecto','Aspecto / Impacto'],['organo','Órgano emisor'],['sumilla','Sumilla'],['evid','Evidencia requerida'],['period','Periodicidad'],['autor','Autoridad administrativa'],['resp','Responsable']];
+  const X=[['tema','Tema'],['aspecto','Aspecto / Impacto'],['organo','Órgano emisor'],['sumilla','Sumilla'],['evid','Evidencia requerida por la norma'],['period','Periodicidad'],['autor','Autoridad administrativa'],['resp','Responsable']];
   const xv=k=>{const j=CI(m,k);return isNew?'':(j>=0&&!u.inf.includes(j)?u.f[j]:'')};
   const isOtro=!TIPOS_CAMBIO.includes(u.tipoCambio),otroTxt=isOtro&&u.tipoCambio!=='Otro'?u.tipoCambio:'';
   const secOpts=mm=>mm.rows.filter(s=>s.t==='s'&&s.i).map(s=>`<option value="${esc(String(s.i).replace(/\.$/,''))}">${esc(s.i)} ${esc(s.n)}</option>`).join('');
   const corrOpts=mm=>mm.rows.filter(r=>r.t==='r').map(r=>`<option value="${esc(r.corr)}">${esc(r.corr)} · ${esc(String(r.f[4]||'').slice(0,65))}</option>`).join('');
-  dlg(`<h3 style="margin:0;color:var(--ac)">${isNew?'Registrar Actualización en Control de Actualizaciones':'Editar y Sincronizar con la Matriz'}</h3>
+  dlg(`<h3 style="margin:0;color:var(--ac)">${isNew?'Registrar normativa a Control de Actualizaciones':'Editar y Sincronizar con la Matriz'}</h3>
     <label>Matriz a la que se aplica la actualización<br>
-      ${isNew?`<select id="um_mx" name="mx" style="width:100%">${mxOpts(m.id)}</select>`:`<input value="${esc(m.nombre)}" disabled style="width:100%">`}
+      ${isNew?`<select id="um_mx" name="mx" style="width:100%;font-weight:700;border:2px solid ${mxColor(m)}">${mxOpts(m.id)}</select>`:`<input value="${esc(m.nombre)}" disabled style="width:100%">`}
     </label>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <label>Modo de vinculación al Índice<br>
@@ -1542,11 +1562,13 @@ function updModal(m0,editIdx){
       <label>Evaluación en Matriz<br><select name="estado" style="width:100%">${EVAL_OBLIG_OPTS.map(o=>`<option ${o===u.estado?'selected':''}>${o}</option>`).join('')}</select></label>
     </div>
     <label>Interpretación / Sustento técnico<br><textarea name="obs">${esc(isNew?'':u.obs)}</textarea></label>
-    <details><summary class="mu" style="cursor:pointer">Datos adicionales de la matriz (opcional: si los dejas vacíos se completan solos desde la fila vinculada)</summary>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
-        ${X.map(([k,l])=>`<label>${l}<br><input name="x_${k}" value="${esc(xv(k))}" style="width:100%"></label>`).join('')}
+    <fieldset style="border:1px solid var(--bd);border-radius:8px;padding:8px 10px">
+      <legend style="font-weight:700;color:var(--ac);font-size:12.5px;padding:0 4px">Datos de la matriz</legend>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        ${X.map(([k,l])=>k==='evid'?`<label style="grid-column:1/-1">${l}<br><textarea name="x_${k}" style="min-height:48px">${esc(xv(k))}</textarea></label>`:`<label>${l}<br><input name="x_${k}" value="${esc(xv(k))}" style="width:100%"></label>`).join('')}
       </div>
-    </details>`,d=>{
+      <div class="mu" style="font-size:11px;margin-top:4px">Si eliges un correlativo existente, los campos vacíos se completan con los datos de esa fila.</div>
+    </fieldset>`,d=>{
     const q=n=>d.querySelector(`[name=${n}]`).value.trim();
     const tm=isNew?(cl.mx.find(x=>x.id===q('mx'))||m):m;
     const mode=d.querySelector('#um_mode').value;
@@ -1606,10 +1628,19 @@ function updModal(m0,editIdx){
   };
   if(isNew)$('#um_mx').onchange=e=>{
     const tm=cl.mx.find(x=>x.id===e.target.value)||m;
+    e.target.style.borderColor=mxColor(tm);document.documentElement.style.setProperty('--ac',mxColor(tm));
     $('#dl_corr').innerHTML=corrOpts(tm);$('#um_sec').innerHTML=secOpts(tm);
     d_corr.value='';
   };
   const d_corr=document.querySelector('#dg [name=corr]');
+  const fillFromRow=()=>{
+    const tm=isNew?(cl.mx.find(x=>x.id===$('#um_mx').value)||m):m;
+    const r=tm.rows.find(x=>x.t==='r'&&nz(x.corr)===nz(d_corr.value));if(!r)return;
+    const put=(sel,k)=>{const el=document.querySelector(`#dg [name=${sel}]`),j=CI(tm,k);if(el&&j>=0&&!el.value.trim()&&r.f[j])el.value=r.f[j]};
+    X.forEach(([k])=>put('x_'+k,k));put('norma','norma');put('articulo','articulo');
+    const ex=document.querySelector('#dg [name=exigencia]');if(ex&&CI(tm,'exig')>=0)ex.value=normExig(r.f[CI(tm,'exig')]);
+  };
+  d_corr.addEventListener('change',fillFromRow);
 }
 
 // ---- Registros nuevos (Nov-2026) que se agregan una sola vez a la primera matriz del cliente Saint-Gobain
@@ -1639,7 +1670,7 @@ function fByKeys(m,src){
 const hasFlag=(c,f)=>(c.seedAdds||[]).includes(f)||c.mx.some(m=>(m.seedAdds||[]).includes(f));
 const setFlag=(c,f)=>{c.seedAdds=c.seedAdds||[];if(!c.seedAdds.includes(f))c.seedAdds.push(f)};
 const sgClient=w=>w.cl.find(x=>x.id==='saintgobain')||w.cl[0];
-const sgMatrix=c=>c.mx.find(m=>m.id==='ambiente_aqp'||m.key==='ambiente_aqp');
+const sgMatrix=c=>c.mx.find(m=>m.id==='ambiente_aqp'||m.key==='ambiente_aqp')||c.mx.find(m=>sisOf(m)==='SGA'&&/medio ambiente/i.test(m.titulo||''))||c.mx.find(m=>sisOf(m)==='SGA');
 
 // Limpieza de textos antiguos (idempotente): «Estado»→«Evaluación», «Control de Cambios»→«Control de Actualizaciones»,
 // y Observaciones sin textos automáticos (las llena el cliente).
@@ -1671,7 +1702,7 @@ function applyMxNov2026(m){
   D.rows.forEach(x=>{
     if(ids.has(x.id))return;
     const f=fByKeys(m,x.f),k=rowKey(m,f);
-    if(x.sec!=='2.8'&&m.rows.some(r=>r.t==='r'&&rowKey(m,r.f)===k))return;
+    if(m.rows.some(r=>r.t==='r'&&(rowKey(m,r.f)===k||(dupKey(m,r)&&dupKey(m,r)===dupKey(m,{f}))))&&(x.sec!=='2.8'||m.rows.some(r=>r.t==='r'&&r.sec==='2.8'&&rowKey(m,r.f)===k)))return;
     const si=secIdx(m,x.sec);if(si<0)return;
     let at;
     if(last[x.sec]&&m.rows.includes(last[x.sec]))at=m.rows.indexOf(last[x.sec])+1;
@@ -1699,6 +1730,7 @@ function applyMxNov2026(m){
   // 6) Registros que faltaban en el Control de Actualizaciones (oct-2026 y hallazgos locales)
   D.upd.forEach(x=>{
     if(m.upd.some(u=>u.id===x.id))return;
+    if(m.upd.some(u=>normCode(u.norma)&&normCode(u.norma)===normCode(x.full?x.full[4]:x.norma)&&String(u.fecha||'')===x.fecha))return;
     let u;
     if(x.full){
       const f=fByKeys(m,x.full.concat(['','','','']));
@@ -1754,6 +1786,39 @@ function applySeedAdds(w){
     if(m)applyMxNov2026(m);
     ch=true;
   }
+  // Dic-2026: la matriz SGA es exclusiva de Planta Arequipa (no hay matriz general); se asegura la carga de nov-2026
+  // en la matriz correcta y se unifican los requisitos duplicados (misma norma + misma interpretación).
+  if(!hasFlag(c,'sedes5-2026-12')&&(c.id==='saintgobain'||/saint.?gobain/i.test(c.name))){
+    setFlag(c,'sedes5-2026-12');
+    const cur=cl;cl=c;
+    // Arequipa: las matrices existentes
+    const a=sgMatrix(c);
+    if(a){a.sistema='SGA';setF(a,'Ámbito / sedes','Arequipa');if(a.fields.some(f=>nz(f[0])===nz('Sede / Planta')))setF(a,'Sede / Planta','Arequipa');if(!a.fields.some(f=>/sede|ambito/.test(nz(f[0]))))a.fields.push(['Ámbito / sedes','Arequipa']);a.nombre=stdName('SGA','Arequipa')}
+    c.mx.forEach(m=>{if(sisOf(m)==='SGSST'&&(m.id==='sgsst_aqp'||/arequipa|^(todas las sedes|por definir|)$/i.test(String(sedeOf(m)||'').trim()))){setF(m,'Ámbito / sedes','Arequipa');m.nombre=stdName('SGSST','Arequipa')}});
+    // resto de sedes: se crean las matrices que falten (SGA y SGSST), con el índice base de cada sistema
+    SEDES.forEach((sd,k)=>['SGA','SGSST'].forEach(sk=>{
+      if(c.mx.some(m=>sisOf(m)===sk&&sedeKey(m)===nz(sd)))return;
+      c.mx.push(mkMatrix({id:sk.toLowerCase()+'_'+nz(sd),nombre:stdName(sk,sd),sistema:sk,sede:sd,color:SEDE_COL[sk][k],rows:idxRows(sk==='SGSST'?SST_IDX:SGA_IDX)}));
+    }));
+    c.mx.sort((x,y)=>(sedeOrder(sedeKey(x))-sedeOrder(sedeKey(y)))||(sisOf(x)==='SGA'?-1:1));
+    cl=cur;ch=true;
+  }
+  if(!hasFlag(c,'sede-dups-2026-12')){
+    setFlag(c,'sede-dups-2026-12');
+    const a=sgMatrix(c);
+    if(a){
+      a.sistema='SGA';
+      setF(a,'Ámbito / sedes','Arequipa');
+      if(a.fields.some(f=>nz(f[0])===nz('Sede / Planta')))setF(a,'Sede / Planta','Arequipa');
+      if(!a.fields.some(f=>/sede|ambito/.test(nz(f[0]))))a.fields.push(['Ámbito / sedes','Arequipa']);
+      applyMxNov2026(a);
+      if(/^Matriz Legal (Corporativa|SGA)/.test(a.nombre))a.nombre=stdName('SGA','Arequipa');
+    }
+    c.mx.forEach(m=>{if(m.nombre==='Matriz Legal SGSST · Saint-Gobain'||m.nombre==='Matriz Legal SGSST · Planta Arequipa')m.nombre=stdName('SGSST','Arequipa')});
+    c.mx.forEach(m=>{if(sisOf(m)==='SGSST'&&/^(todas las sedes|por definir|)$/i.test(String(sedeOf(m)||'').trim()))setF(m,'Ámbito / sedes','Arequipa')});
+    c.mx.forEach(m=>dedupeMatrix(m));
+    ch=true;
+  }
   return ch;
 }
 
@@ -1770,7 +1835,7 @@ function repBlock(m,per,perTxt,first,multi){
   const avgPlan=conPlan.length?Math.round(conPlan.reduce((a,r)=>a+planProgress(r),0)/conPlan.length):0;
   const pc=(a,b)=>b?(a/b*100).toFixed(1):'0.0';
   return `<div class="${multi?'rep-blk':''} ${first?'first':''}" style="--mc:${c}">
-    ${multi?`<div class="rep-blk-h"><div><div class="t">${esc(m.nombre)}</div><div class="mu">${SIS[sk].icon} ${SIS[sk].label} · 📍 ${esc(sedeLbl(m))} · ${esc(m.tipo||'')}</div></div><span class="sis-b sis-${sk}">${SIS[sk].short}</span></div>`:''}
+    ${multi?`<div class="rep-blk-h"><div><div class="t">${esc(mxTitle(m))}</div><div class="mu">${SIS[sk].icon} ${SIS[sk].label} · 📍 ${esc(sedeLbl(m))} · ${esc(m.tipo||'')}</div></div><span class="sis-b sis-${sk}">${SIS[sk].short}</span></div>`:''}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:10px 0">
       <div class="bk pri-k" style="border-color:${c}"><b style="color:${c}">${pctTxt(st.pctObligTotal)}</b><span>Cumplimiento Legal Obligatorias</span><div class="mu" style="margin-top:2px">${st.obligCumple} de ${st.obligTotal} obligatorias</div></div>
       <div class="bk"><b style="color:${c}">${pctTxt(st.pctAllWithNA)}</b><span>Cumplimiento Global (Todas)</span><div class="mu" style="margin-top:2px">${st.obligCumple+st.noAplica} de ${st.all} normas</div></div>
@@ -1842,9 +1907,10 @@ function renderReporte(){
       <div style="display:flex;align-items:center;gap:12px">
         <img src="${exportLogo()}" style="height:48px;object-fit:contain" alt="Logo Cliente">
         <div>
-          <div class="ti">REPORTE MENSUAL DE CUMPLIMIENTO LEGAL</div>
+          <div class="ti" style="font-size:20px;color:${multi?'var(--navy)':mxColor(one)}">${multi?esc(rMxId==='*'?'Matrices Legales - Todas las sedes':`Matriz Legal ${rMxId.slice(1)} - Todas las sedes`):esc(mxTitle(one))}</div>
+          <div style="font-weight:700;color:#334155;margin-top:2px">REPORTE MENSUAL DE CUMPLIMIENTO LEGAL</div>
           <div class="rep-per">Periodo: ${esc(perTxt)}</div>
-          <div class="mu">Cliente: <b>${esc(cl.name)}</b> · Matriz: <b>${scope}</b>${multi?` (${L.length})`:` · Sede: <b>${esc(sedeLbl(one))}</b> · ${SIS[sisOf(one)].label}`} · Consultora: <b>${esc(W.brand.name)}</b></div>
+          <div class="mu">Cliente: <b>${esc(cl.name)}</b>${multi?` · ${L.length} matrices`:` · ${SIS[sisOf(one)].label}`} · Consultora: <b>${esc(W.brand.name)}</b></div>
         </div>
       </div>
       <div class="no-print" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -2090,7 +2156,7 @@ document.addEventListener('click',async e=>{
   }
 
   const nm=e.target.closest('.mxc.new');
-  if(nm)return newMatrixDlg(nm.dataset.sis);
+  if(nm)return nm.dataset.a==='newsede'?newSedeDlg():newMatrixDlg(nm.dataset.sis,nm.dataset.sede);
   const imgLogo=e.target.closest('[data-a="chlogo"]');
   if(imgLogo){
     return pickImg(u=>{cl.logo=u;save();render();toast('Logo de la empresa actualizado (se usará al exportar)')});
@@ -2106,11 +2172,13 @@ document.addEventListener('click',async e=>{
   const m=actMx(),i=+b.dataset.r,R=m&&m.rows;
 
   if(a==='clrflt'){q='';fExig='';fEval='';fSec='';fMainTopic='';colFilters={};page=0;return render()}
-  if(a==='navgrp'){navGroup=b.dataset.v;try{localStorage.setItem('olati_navgrp',navGroup)}catch(e){}return render(true)}
+  if(a==='navgrp'){navGroup=b.dataset.v;try{localStorage.setItem('olati_navgrp2',navGroup)}catch(e){}return render(true)}
+  if(a==='newsede')return newSedeDlg();
   if(a==='hsis'){hSis=b.dataset.v;return renderHome()}
   if(a==='repmx'){rMxId=b.dataset.k;repPer='';tab='reporte';return render()}
   if(a==='updmx'){cMxId=b.dataset.k;tab='cambios';return render()}
   if(a==='mxprop')return mxPropsDlg(cl.mx.find(x=>x.id===b.dataset.k)||M());
+  if(a==='dups')return dupDlg(m);
   if(a==='exprep2')return repXlsx(repList());
   if(a==='cclr'){cQ='';cPer='';cEx='';cEv='';cFilt={};return renderCambios()}
   if(a==='idxedit'){idxEdit=!idxEdit;showIdx=true;return render(true)}
@@ -2127,7 +2195,7 @@ document.addEventListener('click',async e=>{
   if(a==='delupd'){m.upd.splice(i,1);save();render();return toast('Registro eliminado de Control de Actualizaciones')}
   if(a==='exprep_xlsx')return runExport(m,'xlsx',{paper:'a3',cols:m.cols.map((_,j)=>j),u:true});
 
-  if(a==='addm')return newMatrixDlg(b.dataset.sis);
+  if(a==='addm')return newMatrixDlg(b.dataset.sis,b.dataset.sede);
 
   if(a==='expall'){for(const x of cl.mx){await runExport(x,b.dataset.f,{paper:'a3',cols:x.cols.map((_,j)=>j),u:true})}return}
   if(a==='expk')return expDlg(cl.mx.find(x=>x.id===b.dataset.k));
@@ -2150,6 +2218,39 @@ document.addEventListener('click',async e=>{
   else if(a==='paste')pasteDlg();
 });
 
+// ---- DUPLICADOS: misma norma + misma interpretación/literal (aunque esté en otro tema o con otro artículo)
+const dupKey=(m,r)=>{const nj=CI(m,'norma'),ij=CI(m,'interp');if(nj<0||ij<0)return '';const n=nz(r.f[nj]),t=nz(r.f[ij]);return n&&t.length>=25?n+'|'+t:''};
+function findDups(m){
+  const g=new Map();
+  m.rows.forEach(r=>{if(r.t!=='r')return;const k=dupKey(m,r);if(!k)return;if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+  return [...g.values()].filter(v=>v.length>1);
+}
+// Conserva «keep» y le traslada lo que el cliente haya llenado en las copias (evaluación, responsable, fecha, observaciones, plan)
+function mergeDupGroup(m,v,keep){
+  const ev=ECI(m),ex=EXI(m),cj=['resp','fecha','obs'].map(k=>CI(m,k)).filter(j=>j>=0);
+  v.forEach(r=>{
+    if(r===keep)return;
+    if(ev>=0&&!String(keep.f[ev]||'').trim()&&keep.f[ex]==='Obligatoria'&&r.f[ev]&&r.f[ev]!=='NO APLICA')keep.f[ev]=r.f[ev];
+    cj.forEach(j=>{if(!String(keep.f[j]||'').trim()&&String(r.f[j]||'').trim())keep.f[j]=r.f[j]});
+    if((!keep.plan||!keep.plan.length)&&r.plan&&r.plan.length)keep.plan=r.plan;
+    if(!keep.exDet&&r.exDet)keep.exDet=r.exDet;
+    m.upd.forEach(u=>{if(u.corr&&nz(u.corr)===nz(r.corr))u.corr=keep.corr});
+    const k=m.rows.indexOf(r);if(k>=0)m.rows.splice(k,1);
+  });
+}
+function dedupeMatrix(m){const G=findDups(m);G.forEach(v=>mergeDupGroup(m,v,v[v.length-1]));if(G.length)rebuildCorrelatives(m);return G.reduce((a,v)=>a+v.length-1,0)}
+function dupDlg(m){
+  const G=findDups(m),nj=CI(m,'norma'),aj=CI(m,'articulo'),ev=ECI(m);
+  if(!G.length)return toast(`Sin duplicados en «${m.nombre}»`);
+  dlg(`<h3 style="margin:0;color:var(--ac)">🔍 Requisitos duplicados · ${esc(m.nombre)}</h3>
+    <div class="mu">Misma norma y mismo texto de interpretación. Elige cuál conservar en cada grupo: se le trasladan la evaluación, responsable, fecha, observaciones y plan de acción de las copias, y el Control de Actualizaciones queda vinculado a la fila conservada.</div>
+    <div style="max-height:52vh;overflow:auto;display:grid;gap:8px">${G.map((v,gi)=>`<div style="border:1px solid var(--bd);border-radius:8px;padding:8px"><b>${esc(String(v[0].f[nj]).split('\n')[0].slice(0,110))}</b>
+      ${v.map((r,ri)=>`<label style="display:flex;gap:6px;margin-top:4px"><input type="radio" name="g${gi}" value="${ri}" ${ri===v.length-1?'checked':''}> <span><b>${esc(r.corr)}</b> · tema ${esc(r.sec)} · art. ${esc(String(r.f[aj]||'').slice(0,30))} · evaluación: ${esc(r.f[ev]||'—')}${r.plan&&r.plan.length?' · con plan':''}</span></label>`).join('')}</div>`).join('')}</div>`,d=>{
+    let n=0;G.forEach((v,gi)=>{const k=+d.querySelector(`[name=g${gi}]:checked`).value;mergeDupGroup(m,v,v[k]);n+=v.length-1});
+    rebuildCorrelatives(m);save();render(true);toast(`${n} duplicado(s) unificado(s)`);
+  },'Unificar duplicados');
+}
+
 // ---- NUEVA MATRIZ y PROPIEDADES (sistema, sede, color)
 const SST_IDX=[['1','REQUISITOS GENERALES'],['1.1','Sistema de Gestión de Seguridad y Salud en el Trabajo'],['1.2','Comité / Supervisor de SST'],['1.3','Capacitación, inducción y entrenamiento'],['1.4','Registros obligatorios del SGSST'],
   ['2','GESTIÓN DE RIESGOS'],['2.1','Identificación de peligros, evaluación de riesgos y controles (IPERC)'],['2.2','Agentes físicos (ruido, iluminación, vibraciones, estrés térmico)'],['2.3','Agentes químicos y sustancias peligrosas'],['2.4','Ergonomía'],['2.5','Equipos de protección personal'],['2.6','Trabajos de alto riesgo'],['2.7','Instalaciones, máquinas y equipos'],
@@ -2165,15 +2266,16 @@ function mkMatrix(o){
     rows:o.rows||[{t:'s',i:'1',n:'REQUISITOS GENERALES',d:0}],guide:o.guide||[]});
   rebuildCorrelatives(mm);return mm;
 }
-function newMatrixDlg(sis){
+function newMatrixDlg(sis,sede0){
   const sk=sis==='SGSST'?'SGSST':'SGA';
-  const sedes=[...new Set(cl.mx.map(sedeLbl))];
+  const nmSug=stdName(SIS[sk].short,sede0||'');
+  const sedes=[...new Set(SEDES.concat(cl.mx.map(sedeLbl)).filter(x=>x!=='Sede por asignar'))];
   dlg(`<h3 style="margin:0">Nueva matriz legal</h3>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <label>Sistema de gestión<br><select name="sis" id="nm_sis" style="width:100%"><option value="SGA" ${sk==='SGA'?'selected':''}>🌿 SGA · Medio Ambiente (ISO 14001)</option><option value="SGSST" ${sk==='SGSST'?'selected':''}>🦺 SGSST · Seguridad y Salud (ISO 45001)</option></select></label>
-      <label>Sede / ámbito<br><input name="s" list="dl_sedes" style="width:100%" placeholder="Ej.: Planta Arequipa"><datalist id="dl_sedes">${sedes.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
+      <label>Sede (obligatoria)<br><input name="s" id="nm_s" list="dl_sedes" style="width:100%" placeholder="Ej.: Huachipa" value="${esc(sede0||'')}"><datalist id="dl_sedes">${sedes.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
     </div>
-    <label>Nombre de la matriz<br><input name="n" id="nm_n" style="width:100%" value="Matriz Legal ${SIS[sk].short} · "></label>
+    <label>Nombre de la matriz<br><input name="n" id="nm_n" style="width:100%" value="${esc(nmSug)}"></label>
     <div style="display:grid;grid-template-columns:1fr 120px;gap:8px">
       <label>Norma de referencia<br><input name="t" id="nm_t" style="width:100%" value="${SIS[sk].tipo}"></label>
       <label>Color<br><input type="color" name="c" id="nm_c" value="${SIS[sk].def}" style="width:100%;height:32px"></label>
@@ -2187,6 +2289,8 @@ function newMatrixDlg(sis){
     <div class="mu">Luego puedes cargar los requisitos con «Importar Excel» en modo Fusionar.</div>`,d=>{
     const q=n=>d.querySelector(`[name=${n}]`).value.trim();
     const sist=q('sis'),sede=q('s'),ix=q('ix');
+    if(!sede)return toast('Indica la sede: cada matriz pertenece a una sede');
+    if(cl.mx.some(x=>sisOf(x)===sist&&nz(sedeLbl(x).replace(/^(planta|sede)\s+/i,''))===nz(sede.replace(/^(planta|sede)\s+/i,''))))toast(`Aviso: ${sede} ya tenía una matriz ${sist}`);
     let rows;
     if(ix==='vacia')rows=[{t:'s',i:'1',n:'REQUISITOS GENERALES',d:0}];
     else if(ix==='base')rows=idxRows(sist==='SGSST'?SST_IDX:SGA_IDX);
@@ -2196,12 +2300,29 @@ function newMatrixDlg(sis){
       const ev=ECI(src),exi=EXI(src),dc=src.cols.findIndex(x=>x.type==='date'),ob=CI(src,'obs');
       rows.forEach(r=>{delete r.id;if(r.t==='r'){r.plan=[];r._manualCorr=false;r.corr='';if(ev>=0)r.f[ev]=r.f[exi]==='Obligatoria'?'':'NO APLICA';if(dc>=0)r.f[dc]='';if(ob>=0)r.f[ob]=''}});
     }
-    const mm=mkMatrix({nombre:q('n')||'Nueva matriz',sistema:sist,sede:sede||'Por definir',tipo:q('t'),color:q('c'),rows});
+    const mm=mkMatrix({nombre:q('n')||stdName(sist,sede),sistema:sist,sede,tipo:q('t'),color:q('c'),rows});
     cl.mx.push(mm);tab=mm.id;cMxId=mm.id;rMxId=mm.id;save();render();
     toast(`Matriz «${mm.nombre}» creada`);
   },'Crear matriz');
-  const sync=()=>{const v=$('#nm_sis').value;$('#nm_t').value=SIS[v].tipo;$('#nm_c').value=SIS[v].def;const n=$('#nm_n');if(/^Matriz Legal (SGA|SGSST) · /.test(n.value))n.value=n.value.replace(/SGA|SGSST/,SIS[v].short)};
-  $('#nm_sis').onchange=sync;
+  const sync=()=>{const v=$('#nm_sis').value;$('#nm_t').value=SIS[v].tipo;$('#nm_c').value=SIS[v].def;const n=$('#nm_n');if(/^Matriz Legal (SGA|SGSST) [-·] /.test(n.value))n.value=stdName(SIS[v].short,$('#nm_s').value.trim())};
+  $('#nm_sis').onchange=sync;$('#nm_s').oninput=sync;
+}
+// Nueva sede: crea de una vez su matriz SGA y su matriz SGSST
+function newSedeDlg(){
+  dlg(`<h3 style="margin:0">📍 Nueva sede</h3>
+    <label>Nombre de la sede<br><input name="s" style="width:100%" placeholder="Ej.: Huachipa" list="dl_sd3"><datalist id="dl_sd3">${SEDES.filter(x=>!sedesList().some(y=>y.k===nz(x))).map(x=>`<option value="${x}">`).join('')}</datalist></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div style="border:1px solid #b2f2bb;border-radius:8px;padding:8px;background:#ebfbee"><label><input type="checkbox" name="ga" checked> <b>🌿 Matriz SGA</b></label><br><label>Color <input type="color" name="ca" value="${SIS.SGA.def}"></label></div>
+      <div style="border:1px solid #ffd8a8;border-radius:8px;padding:8px;background:#fff4e6"><label><input type="checkbox" name="gs" checked> <b>🦺 Matriz SGSST</b></label><br><label>Color <input type="color" name="cs2" value="${SIS.SGSST.def}"></label></div>
+    </div>
+    <div class="mu">Se crean con el índice base sugerido de cada sistema (temas editables, sin requisitos). Luego cargas los requisitos con «Importar Excel» → Fusionar.</div>`,d=>{
+    const sede=d.querySelector('[name=s]').value.trim();if(!sede)return toast('Indica el nombre de la sede');
+    const made=[];
+    if(d.querySelector('[name=ga]').checked)made.push(mkMatrix({nombre:stdName('SGA',sede),sistema:'SGA',sede,color:d.querySelector('[name=ca]').value,rows:idxRows(SGA_IDX)}));
+    if(d.querySelector('[name=gs]').checked)made.push(mkMatrix({nombre:stdName('SGSST',sede),sistema:'SGSST',sede,color:d.querySelector('[name=cs2]').value,rows:idxRows(SST_IDX)}));
+    if(!made.length)return;
+    made.forEach(m=>cl.mx.push(m));tab='home';save();render();toast(`Sede «${sede}» creada con ${made.length} matriz(es)`);
+  },'Crear sede');
 }
 function mxPropsDlg(m){
   if(!m)return;
@@ -2210,15 +2331,17 @@ function mxPropsDlg(m){
     <label>Nombre<br><input name="n" style="width:100%" value="${esc(m.nombre)}"></label>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <label>Sistema de gestión<br><select name="sis" style="width:100%"><option value="SGA" ${sk==='SGA'?'selected':''}>🌿 SGA · Medio Ambiente</option><option value="SGSST" ${sk==='SGSST'?'selected':''}>🦺 SGSST · Seguridad y Salud</option></select></label>
-      <label>Sede / ámbito<br><input name="s" style="width:100%" value="${esc(sedeOf(m))}" list="dl_sedes2"><datalist id="dl_sedes2">${[...new Set(cl.mx.map(sedeLbl))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
+      <label>Sede<br><input name="s" style="width:100%" value="${esc(sedeLbl(m)==='Sede por asignar'?'':sedeOf(m))}" list="dl_sedes2"><datalist id="dl_sedes2">${[...new Set(SEDES.concat(cl.mx.map(sedeLbl)))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
     </div>
     <div style="display:grid;grid-template-columns:1fr 120px;gap:8px">
       <label>Norma de referencia<br><input name="t" style="width:100%" value="${esc(m.tipo||'')}"></label>
       <label>Color<br><input type="color" name="c" value="${mxColor(m)}" style="width:100%;height:32px"></label>
     </div>`,d=>{
     const q=n=>d.querySelector(`[name=${n}]`).value.trim();
+    const wasStd=m.nombre===mxTitle(m)||m.nombre===stdName(sisOf(m),sedeOf(m));
     m.nombre=q('n')||m.nombre;m.sistema=q('sis');m.tipo=q('t');m.color=q('c');
-    const sd=q('s');setF(m,m.fields.some(f=>nz(f[0])===nz('Sede / Planta'))?'Sede / Planta':'Ámbito / sedes',sd);
+    const sd=q('s');
+    if(wasStd&&m.nombre===q('n')&&q('n')===mxTitle(m))m.nombre=stdName(m.sistema,sd||sedeLbl(m));setF(m,m.fields.some(f=>nz(f[0])===nz('Sede / Planta'))?'Sede / Planta':'Ámbito / sedes',sd);
     if(!m.fields.some(f=>/sede|ambito/i.test(nz(f[0]))))m.fields.push(['Ámbito / sedes',sd]);
     save();render(true);toast('Propiedades actualizadas');
   },'Guardar');
@@ -2661,6 +2784,10 @@ function mergeImport(m,res,o){
     }
     const q=pool.get(rowKey(m,x.f));let t=null;
     while(q&&q.length){const c=q.shift();if(!used.has(c)){t=c;break}}
+    if(!t){ // misma norma + misma interpretación (p. ej. cambió el artículo): es el mismo requisito, o un duplicado del Excel
+      const dk=dupKey(m,x);
+      if(dk){const alt=m.rows.filter(r=>r.t==='r'&&dupKey(m,r)===dk);const free=alt.find(r=>!used.has(r));if(free)t=free;else if(alt.length){out.dup=(out.dup||0)+1;return}}
+    }
     if(t){
       used.add(t);out.map.set(x,t);let ch=false;
       m.cols.forEach((c,j)=>{
@@ -2752,7 +2879,7 @@ function gridFlow(grids,name,updWs){
     if(mode==='mrg'){
       const o=mergeImport(m,r2,{textos:d.querySelector('[name=tx]').checked,eval:d.querySelector('[name=ev]').checked});
       rowMap=o.map;
-      msg=`Fusión: ${o.add} requisitos nuevos, ${o.upd} actualizados, ${o.same} sin cambios${o.secAdd?`, ${o.secAdd} temas nuevos`:''}${o.missing?` · ${o.missing} requisitos del dashboard no están en el Excel (se conservaron)`:''}`;
+      msg=`Fusión: ${o.add} requisitos nuevos, ${o.upd} actualizados, ${o.same} sin cambios${o.secAdd?`, ${o.secAdd} temas nuevos`:''}${o.dup?` · ${o.dup} filas repetidas en el Excel omitidas`:''}${o.missing?` · ${o.missing} requisitos del dashboard no están en el Excel (se conservaron)`:''}`;
     }else{
       m.rows=mode==='rep'?r2.rows:m.rows.concat(r2.rows);
       rebuildCorrelatives(m);

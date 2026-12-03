@@ -171,6 +171,68 @@ dialog textarea{width:100%;min-height:90px}
 td.auto,.auto{font-style:italic;background:#fffbea!important}
 .pf{display:flex;gap:3px}.pf select{min-width:0;flex:1;font-size:12px;padding:2px}td input[type=date],td select{font-size:12px;max-width:100%}
 td.auto[contenteditable]:focus{font-style:normal}
+/* ===== Menú lateral + Inicio ===== */
+.app{display:flex;align-items:flex-start}
+.app>.pg{flex:1;min-width:0}
+#nav{width:272px;flex-shrink:0;position:sticky;top:60px;height:calc(100vh - 60px);overflow:auto;background:#0b2545;color:#dbe7f5;padding:10px 8px 30px;font-size:13px;transition:width .2s}
+body.nav-off #nav{display:none}
+#nav .nv-sec{margin:10px 4px 4px;font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:#8fb3d9;font-weight:700}
+#nav button.nv{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:#e7eef8;border-radius:8px;padding:7px 9px;margin:1px 0;font-size:13px}
+#nav button.nv:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12)}
+#nav button.nv.on{background:#fff;color:#0b2545;font-weight:700}
+#nav button.nv .nb{margin-left:auto;font-size:10.5px;padding:1px 6px;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-weight:700;white-space:nowrap}
+#nav button.nv.on .nb{background:#e2e8f0;color:#0b2545}
+#nav details{margin:4px 0;border-radius:10px;background:rgba(255,255,255,.04)}
+#nav summary{cursor:pointer;list-style:none;padding:8px 10px;border-radius:10px;font-weight:700;display:flex;align-items:center;gap:7px}
+#nav summary::-webkit-details-marker{display:none}
+#nav summary::before{content:'▸';font-size:10px;transition:transform .15s}
+#nav details[open]>summary::before{transform:rotate(90deg)}
+#nav details details{margin:2px 0 2px 10px;background:transparent}
+#nav details details summary{font-weight:600;color:#b9cde3;padding:5px 8px;font-size:12.5px}
+#nav .g-SGA>summary{border-left:4px solid #40c057;color:#d3f9d8}
+#nav .g-SGSST>summary{border-left:4px solid #ff922b;color:#ffe8cc}
+#nav .g-sede>summary{border-left:4px solid #74c0fc;color:#d0ebff}
+#nav .dotc{width:10px;height:10px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+#nav .seg{display:flex;background:rgba(255,255,255,.08);border-radius:8px;padding:2px;margin:4px}
+#nav .seg button{flex:1;background:transparent;border:none;color:#b9cde3;font-size:11.5px;padding:4px;border-radius:6px}
+#nav .seg button.on{background:#fff;color:#0b2545;font-weight:700}
+#nav .nv-add{color:#a5d8ff!important;font-size:12px!important}
+@media(max-width:900px){#nav{position:fixed;left:0;z-index:40;box-shadow:8px 0 24px rgba(0,0,0,.3)}}
+.tabs{display:none!important}
+.sis-b{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.sis-SGA{background:#ebfbee;color:#2b8a3e;border:1px solid #b2f2bb}
+.sis-SGSST{background:#fff4e6;color:#d9480f;border:1px solid #ffd8a8}
+.home-hero{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:linear-gradient(120deg,#0b2545,#13315c 60%,#1d4e89);color:#fff;border-radius:14px;padding:18px 20px;margin-bottom:14px}
+.home-hero h2{margin:0;font-size:20px}
+.home-hero .mu{color:#c5d6ea}
+.hk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.hk div{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:12px;text-align:center;border-top:4px solid var(--kc,#005eb8)}
+.hk b{display:block;font-size:24px;color:var(--kc,#0b2545)}
+.hk span{font-size:11px;color:var(--mu);font-weight:700;text-transform:uppercase}
+.grp-h{display:flex;align-items:center;gap:10px;margin:18px 0 8px;font-size:15px;font-weight:800;color:#0b2545}
+.grp-h .ln{flex:1;height:2px;background:linear-gradient(90deg,var(--gc,#cbd5e1),transparent)}
+.sub-h{font-size:12.5px;font-weight:700;color:#475569;margin:8px 0 6px}
+.mxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.mxc{background:#fff;border:1px solid var(--bd);border-radius:14px;overflow:hidden;box-shadow:0 2px 6px rgba(15,23,42,.05);display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
+.mxc:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.10)}
+.mxc-top{background:var(--mc);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.mxc-top .t{font-weight:800;font-size:14.5px;line-height:1.25}
+.mxc-top .sd{font-size:11.5px;opacity:.9;margin-top:2px}
+.mxc-top .sis-b{background:rgba(255,255,255,.95)}
+.mxc-b{padding:12px 14px;display:flex;gap:12px;align-items:center}
+.mxc-b .big{font-size:26px;font-weight:800;color:var(--mc);line-height:1}
+.mxc-b .lg{font-size:12px;line-height:1.7}
+.mxc-bar{height:9px;margin:0 14px;border-radius:6px;overflow:hidden;display:flex;background:#e2e8f0}
+.mxc-bar i{display:block;height:100%}
+.mxc-f{padding:8px 14px;font-size:11.5px;color:var(--mu);display:flex;gap:10px;flex-wrap:wrap}
+.mxc-a{padding:8px 14px 12px;display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.mxc-a button{font-size:11.5px;padding:4px 8px}
+.mxc-a button.go{background:var(--mc);border-color:var(--mc);color:#fff;font-weight:700}
+.mxc.new{border:2px dashed #cbd5e1;align-items:center;justify-content:center;min-height:200px;cursor:pointer;color:#64748b;font-weight:700;background:#f8fafc}
+.rep-blk{margin-top:16px;border-top:5px solid var(--mc);border-radius:12px}
+.rep-blk-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 4px;flex-wrap:wrap}
+.rep-blk-h .t{font-size:16px;font-weight:800;color:var(--mc)}
+@media print{#nav{display:none!important}.rep-blk{break-before:page}.rep-blk.first{break-before:auto}}
 /* Índice editable + arrastrar y soltar */
 .idx-it .ia{display:none;gap:2px;flex-shrink:0}
 .idx-panel.edit .idx-it .ia{display:inline-flex}
@@ -196,12 +258,13 @@ button.danger:hover{background:#fef2f2;border-color:#b91c1c}
 </head>
 <body>
 <div class="top">
+  <button id="bnav" title="Mostrar / ocultar menú" style="font-size:16px;padding:3px 10px">☰</button>
   <img id="blg" class="blg" alt="OLATI Consulting">
   <h1>Matriz de Requisitos Legales – Saint-Gobain</h1>
   <select id="cs" title="Cliente"></select>
   <button id="bcl">Cliente / Logo ✎</button>
   <button id="bnc">＋ Cliente</button>
-  <label class="c-pick" title="Editar color de la matriz">Color matriz <input type="color" id="cpick"></label>
+  <label class="c-pick" id="cpl" title="Color de la matriz activa"><span id="cplt">Color matriz</span> <input type="color" id="cpick"></label>
   <span class="sp"></span>
   <span class="mu" id="sv"></span>
   <button id="bim">Importar (Excel · CSV · JSON)…</button>
@@ -209,7 +272,7 @@ button.danger:hover{background:#fef2f2;border-color:#b91c1c}
   <button id="bst">Ajustes</button>
 </div>
 <div class="tabs" id="tabs"></div>
-<div class="pg" id="pg"><p class="mu" style="padding:20px">Cargando matriz legal…</p></div>
+<div class="app"><nav id="nav"></nav><div class="pg" id="pg"><p class="mu" style="padding:20px">Cargando matrices legales…</p></div></div>
 <dialog id="dg"></dialog>
 <div id="xlpop" class="xl-pop" style="display:none"></div>
 <div class="tt" id="tt"></div>
@@ -546,17 +609,113 @@ function donutSVG(s,ac){
   </svg>`;
 }
 
+function colorTarget(){
+  if(tab==='home'||tab==='all'||(tab==='reporte'&&String(rMxId).startsWith('*')))return null;
+  return actMx();
+}
 function paintTop(){
   $('#blg').src=brandLogo();
-  $('#cpick').value=cl.color;
   $('#cs').innerHTML=W.cl.map(c=>`<option value="${c.id}" ${c.id===cl.id?'selected':''}>${esc(c.name)}</option>`).join('');
-  document.documentElement.style.setProperty('--ac',cl.color);
-  $('#tabs').innerHTML=
-    cl.mx.map(m=>`<button data-t="${m.id}" class="${tab===m.id?'on':''}">${esc(m.nombre)}</button>`).join('')+
-    `<button data-a="addm">＋ Matriz</button>`+
-    `<button data-t="cambios" class="${tab==='cambios'?'on':''}">🔄 Control de Actualizaciones (${cl.mx.reduce((a,x)=>a+(x.upd||[]).length,0)})</button>`+
-    `<button data-t="reporte" class="${tab==='reporte'?'on':''}">📊 Reporte Mensual</button>`+
-    `<button data-t="all" class="${tab==='all'?'on':''}">⬇ Resumen / Exportar</button>`;
+  const ct=colorTarget();
+  $('#cpick').value=ct?mxColor(ct):cl.color;
+  $('#cplt').textContent=ct?'Color de esta matriz':'Color del cliente';
+  document.documentElement.style.setProperty('--ac',ct?mxColor(ct):cl.color);
+  $('#tabs').innerHTML='';
+  paintNav();
+}
+function paintNav(){
+  const nav=$('#nav');if(!nav)return;
+  const th=$('.top')?$('.top').offsetHeight:60;nav.style.top=th+'px';nav.style.height=`calc(100vh - ${th}px)`;
+  const open=new Set([...nav.querySelectorAll('details[open]')].map(d=>d.dataset.k));
+  nav._known=nav._known||new Set();nav.querySelectorAll('details').forEach(d=>nav._known.add(d.dataset.k));
+  const first=!nav.dataset.ready;
+  const nUpd=cl.mx.reduce((a,x)=>a+(x.upd||[]).length,0);
+  const item=m=>{const st=stats(m);return `<button class="nv ${tab===m.id?'on':''}" data-t="${m.id}" title="${esc(m.nombre)} · ${esc(sedeLbl(m))}"><span class="dotc" style="background:${mxColor(m)}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.nombre)}</span><span class="nb" title="Cumplimiento de obligatorias">${st.obligTotal?pctTxt(st.pctObligTotal):'—'}</span></button>`};
+  const groups=groupMx(cl.mx,navGroup);
+  const isOpen=(k,cur)=>first||!nav._known.has(k)?true:(open.has(k)||cur);
+  nav.innerHTML=`
+    <button class="nv ${tab==='home'?'on':''}" data-t="home">🏠 <span>Inicio · Panel de matrices</span></button>
+    <div class="nv-sec">Matrices legales</div>
+    <div class="seg"><button data-a="navgrp" data-v="sis" class="${navGroup==='sis'?'on':''}">Por sistema</button><button data-a="navgrp" data-v="sede" class="${navGroup==='sede'?'on':''}">Por sede</button></div>
+    ${groups.map(g=>{
+      const k1='g:'+navGroup+':'+g.k,hasCur=g.subs.some(s=>s.items.some(m=>m.id===tab));
+      const cls=navGroup==='sede'?'g-sede':'g-'+g.k;
+      return `<details class="${cls}" data-k="${esc(k1)}" ${isOpen(k1,hasCur)?'open':''}><summary>${navGroup==='sede'?'📍':SIS[g.k].icon} ${esc(g.label)}</summary>
+        ${g.subs.map(sb=>{const k2=k1+':'+sb.k,cur=sb.items.some(m=>m.id===tab);
+          return `<details data-k="${esc(k2)}" ${isOpen(k2,cur)?'open':''}><summary>${navGroup==='sede'?SIS[sb.k].icon:'📍'} ${esc(sb.label)} <span style="opacity:.6;font-weight:400">(${sb.items.length})</span></summary>${sb.items.map(item).join('')}</details>`}).join('')}
+      </details>`;
+    }).join('')}
+    ${['SGA','SGSST'].filter(k=>!cl.mx.some(m=>sisOf(m)===k)).map(k=>`<button class="nv nv-add" data-a="addm" data-sis="${k}">＋ Crear matriz ${SIS[k].short}</button>`).join('')}
+    <button class="nv nv-add" data-a="addm">＋ Nueva matriz</button>
+    <div class="nv-sec">Seguimiento</div>
+    <button class="nv ${tab==='cambios'?'on':''}" data-t="cambios">🔄 <span>Control de Actualizaciones</span><span class="nb">${nUpd}</span></button>
+    <button class="nv ${tab==='reporte'?'on':''}" data-t="reporte">📊 <span>Reporte Mensual</span></button>
+    <button class="nv ${tab==='all'?'on':''}" data-t="all">⬇ <span>Resumen / Exportar</span></button>`;
+  nav.dataset.ready='1';
+}
+
+// ---- INICIO: panel con los KPIs de cada matriz, por sistema y sede
+function mxCard(m,pm){
+  const st=stats(m),c=mxColor(m),sk=sisOf(m),t=st.obligTotal||1,nU=updMes(m,pm);
+  return `<div class="mxc" style="--mc:${c}">
+    <div class="mxc-top"><div><div class="t">${esc(m.nombre)}</div><div class="sd">📍 ${esc(sedeLbl(m))} · ${esc(m.tipo||'')}</div></div><span class="sis-b sis-${sk}">${SIS[sk].icon} ${SIS[sk].short}</span></div>
+    <div class="mxc-b">${donutSVG(st)}
+      <div><div class="big">${st.obligTotal?pctTxt(st.pctObligTotal):'—'}</div><div class="mu" style="font-weight:700;font-size:11px">CUMPLIMIENTO OBLIGATORIAS</div>
+        <div class="lg"><span class="dot" style="background:#22c55e"></span>${st.obligCumple} Cumple · <span class="dot" style="background:#f59e0b"></span>${st.obligProc} En proceso<br><span class="dot" style="background:#ef4444"></span>${st.obligNoCumple} No cumple · <span class="dot" style="background:#cbd5e1"></span>${st.obligSin} Sin evaluar</div></div>
+    </div>
+    <div class="mxc-bar"><i style="width:${st.obligCumple/t*100}%;background:#22c55e"></i><i style="width:${st.obligProc/t*100}%;background:#f59e0b"></i><i style="width:${st.obligNoCumple/t*100}%;background:#ef4444"></i></div>
+    <div class="mxc-f"><span><b>${st.all}</b> requisitos</span><span><b>${st.obligTotal}</b> obligatorias</span><span>Global <b>${pctTxt(st.pctAllWithNA)}</b></span><span>🔄 <b>${nU}</b> actualiz. del mes</span></div>
+    <div class="mxc-a"><button class="go" data-t="${m.id}">Abrir matriz →</button><button data-a="repmx" data-k="${m.id}">📊 Reporte</button><button data-a="updmx" data-k="${m.id}">🔄 Actualizaciones</button><button data-a="mxprop" data-k="${m.id}" title="Nombre, sistema, sede y color">✎</button></div>
+  </div>`;
+}
+function renderHome(){
+  const curPm=today().slice(0,7),lastPm=[...new Set(cl.mx.flatMap(m=>m.upd.map(u=>u.pm)).filter(p=>p&&p<=curPm))].sort().pop()||curPm;
+  const sedes=[];cl.mx.forEach(m=>{if(!sedes.some(x=>x.k===sedeKey(m)))sedes.push({k:sedeKey(m),l:sedeLbl(m)})});
+  const list=cl.mx.filter(m=>(!hSis||sisOf(m)===hSis)&&(!hSede||sedeKey(m)===hSede));
+  const A=aggStats(list),bySis=k=>{const L=list.filter(m=>sisOf(m)===k);return L.length?aggStats(L):null};
+  const sga=bySis('SGA'),sst=bySis('SGSST');
+  const [py,pmo]=lastPm.split('-').map(Number);
+  const groups=groupMx(list,navGroup);
+  $('#pg').innerHTML=`
+  <div class="home-hero">
+    <div style="display:flex;gap:14px;align-items:center">
+      <img src="${exportLogo()}" style="height:52px;background:#fff;border-radius:8px;padding:4px" alt="">
+      <div><h2>Panel de Matrices Legales</h2><div class="mu">${esc(cl.name)} · ${cl.mx.length} matriz(es) · ${sedes.length} sede(s)/ámbito(s) · Servicio ${esc(W.brand.name)}</div></div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="pri" data-a="addm" style="background:#fff;color:#0b2545;border-color:#fff">＋ Nueva matriz</button>
+      <button data-t="reporte" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)">📊 Reporte consolidado</button>
+    </div>
+  </div>
+  <div class="fbar">
+    <b style="font-size:12px;color:var(--navy)">Sistema:</b>
+    <button class="pill ${hSis===''?'on':''}" data-a="hsis" data-v="">Todos (${cl.mx.length})</button>
+    ${['SGA','SGSST'].map(k=>`<button class="pill ${hSis===k?'on':''}" data-a="hsis" data-v="${k}" style="${hSis!==k?`color:${SIS[k].color};border-color:${SIS[k].color}`:`background:${SIS[k].color};border-color:${SIS[k].color}`}">${SIS[k].icon} ${SIS[k].short} (${cl.mx.filter(m=>sisOf(m)===k).length})</button>`).join('')}
+    <span style="width:1px;height:20px;background:var(--bd);margin:0 4px"></span>
+    <b style="font-size:12px;color:var(--navy)">Sede / ámbito:</b>
+    <select id="hsede"><option value="">Todas</option>${sedes.map(x=>`<option value="${esc(x.k)}" ${hSede===x.k?'selected':''}>${esc(x.l)}</option>`).join('')}</select>
+    <span style="width:1px;height:20px;background:var(--bd);margin:0 4px"></span>
+    <b style="font-size:12px;color:var(--navy)">Agrupar:</b>
+    <button class="pill ${navGroup==='sis'?'on':''}" data-a="navgrp" data-v="sis">Por sistema</button>
+    <button class="pill ${navGroup==='sede'?'on':''}" data-a="navgrp" data-v="sede">Por sede</button>
+  </div>
+  <div class="hk">
+    <div style="--kc:#0b2545"><b>${pctTxt(A.pctObligTotal)}</b><span>Cumplimiento obligatorias (consolidado)</span></div>
+    <div style="--kc:${SIS.SGA.color}"><b>${sga&&sga.obligTotal?pctTxt(sga.pctObligTotal):'—'}</b><span>🌿 SGA · Medio Ambiente</span></div>
+    <div style="--kc:${SIS.SGSST.color}"><b>${sst&&sst.obligTotal?pctTxt(sst.pctObligTotal):'—'}</b><span>🦺 SGSST · Seg. y Salud</span></div>
+    <div style="--kc:#22c55e"><b>${A.obligCumple}</b><span>Obligatorias que cumplen</span></div>
+    <div style="--kc:#f59e0b"><b>${A.obligProc+A.obligNoCumple}</b><span>En proceso / No cumple</span></div>
+    <div style="--kc:#64748b"><b>${A.obligSin}</b><span>Sin evaluar</span></div>
+    <div style="--kc:#1d4e89"><b>${list.reduce((a,m)=>a+updMes(m,lastPm),0)}</b><span>Actualizaciones · ${cap(MESN[pmo])} ${py}</span></div>
+  </div>
+  ${list.length?groups.map(g=>{
+    const gc=navGroup==='sede'?'#1d4e89':SIS[g.k].color;
+    return `<div class="grp-h" style="--gc:${gc};color:${gc}">${navGroup==='sede'?'📍':SIS[g.k].icon} ${esc(g.label)}<span class="ln"></span></div>
+      ${g.subs.map(sb=>`<div class="sub-h">${navGroup==='sede'?SIS[sb.k].icon:'📍'} ${esc(sb.label)}</div><div class="mxg">${sb.items.map(m=>mxCard(m,lastPm)).join('')}</div>`).join('')}`;
+  }).join(''):'<p class="mu" style="padding:20px;text-align:center">No hay matrices con estos filtros.</p>'}
+  <div class="grp-h" style="--gc:#94a3b8;color:#64748b">＋ Agregar<span class="ln"></span></div>
+  <div class="mxg">${['SGA','SGSST'].map(k=>`<div class="mxc new" data-a="addm" data-sis="${k}" role="button" style="color:${SIS[k].color}">＋ Nueva matriz ${SIS[k].icon} ${SIS[k].short}</div>`).join('')}</div>`;
+  $('#hsede').onchange=e=>{hSede=e.target.value;renderHome()};
 }
 
 function getRowCellVal(m,r,colIdx){
@@ -566,8 +725,9 @@ function getRowCellVal(m,r,colIdx){
 
 function render(keep){
   const w0=$('.wrap'),s0=w0?[w0.scrollTop,w0.scrollLeft]:null;
-  if(!cl.mx.find(m=>m.id===tab)&&!['all','cambios','reporte'].includes(tab))tab=cl.mx[0]?cl.mx[0].id:'all';
+  if(!cl.mx.find(m=>m.id===tab)&&!['all','cambios','reporte','home'].includes(tab))tab='home';
   paintTop();
+  if(tab==='home')return renderHome();
   if(tab==='all')return resumen();
   if(tab==='cambios')return renderCambios();
   if(tab==='reporte')return renderReporte();
@@ -645,6 +805,7 @@ function render(keep){
     <div class="hdr">
       <div>
         <div class="ti" contenteditable="true" data-mt="titulo">${esc(m.titulo)}</div>
+        <div style="margin:4px 0 2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="sis-b sis-${sisOf(m)}">${SIS[sisOf(m)].icon} ${SIS[sisOf(m)].label}</span><span class="sis-b" style="background:#eef2f6;color:#334155;border:1px solid #dce3ec">📍 ${esc(sedeLbl(m))}</span></div>
         <div class="mu" style="margin-top:3px">Matriz: <b contenteditable="true" data-mt="nombre">${esc(m.nombre)}</b> · Norma de referencia: <b contenteditable="true" data-mt="tipo">${esc(m.tipo)}</b> · Servicio directo: <b>OLATI Consulting → ${esc(cl.name)}</b></div>
       </div>
       <div style="text-align:right">
@@ -755,7 +916,8 @@ function render(keep){
     <button data-a="imp">Importar Excel Saint-Gobain…</button>
     <button data-a="paste">Pegar tabla…</button>
     <button class="pri" data-a="exp">⬇ Exportar (Excel / PDF)…</button>
-    <button class="danger" data-a="delmx" data-k="${m.id}" title="Eliminar esta matriz">🗑 Eliminar matriz</button>
+    <button data-a="mxprop" data-k="${m.id}" title="Nombre, sistema (SGA/SGSST), sede y color">✎ Propiedades</button>
+    <button class="danger" data-a="delmx" data-k="${m.id}" title="Eliminar esta matriz">🗑</button>
   </div>
 
   <!-- SPLIT: ÍNDICE NAVEGABLE + MATRIZ EDITABLE -->
@@ -990,13 +1152,49 @@ function cleanObs(v){
 const TIPOS_CAMBIO=['Nueva normativa','Actualización normativa'];
 const fmtES=iso=>ISO_RE.test(String(iso||''))?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):String(iso||'');
 const sedeOf=m=>fieldV(m,'Sede / Planta')||fieldV(m,'Ámbito / sedes')||'';
+// ---- Clasificación de matrices: Sistema (SGA / SGSST) y Sede / Ámbito, con color propio por matriz
+const SIS={
+  SGA:{short:'SGA',label:'SGA · Medio Ambiente',icon:'🌿',color:'#2b8a3e',def:'#0f7b6c',tipo:'ISO 14001 · SGA',titulo:'MATRIZ DE IDENTIFICACIÓN DE REQUISITOS LEGALES APLICABLES Y OTROS REQUISITOS EN MATERIA DE MEDIO AMBIENTE'},
+  SGSST:{short:'SGSST',label:'SGSST · Seguridad y Salud en el Trabajo',icon:'🦺',color:'#e8590c',def:'#e8590c',tipo:'ISO 45001 · SGSST',titulo:'MATRIZ DE IDENTIFICACIÓN DE REQUISITOS LEGALES APLICABLES Y OTROS REQUISITOS EN MATERIA DE SEGURIDAD Y SALUD EN EL TRABAJO'}
+};
+const sisOf=m=>m.sistema==='SGSST'||m.sistema==='SGA'?m.sistema:(/sst|45001|seguridad y salud|ocupacional/i.test((m.tipo||'')+' '+(m.nombre||''))?'SGSST':'SGA');
+const mxColor=m=>(m&&m.color)||(m&&sisOf(m)==='SGSST'?SIS.SGSST.def:(cl&&cl.color)||'#005eb8');
+const sedeLbl=m=>{const v=String(sedeOf(m)||'').trim();return !v||/^todas las sedes/i.test(v)?'Todas las sedes / Corporativo':v};
+const sedeKey=m=>nz(sedeLbl(m).replace(/^(planta|sede)\s+/i,''));
+let navGroup='sis',hSis='',hSede='';
+try{navGroup=localStorage.getItem('olati_navgrp')||'sis';if(localStorage.getItem('olati_navoff')==='1')document.body.classList.add('nav-off')}catch(e){}
+// Agrupa matrices por Sistema→Sede o Sede→Sistema
+function groupMx(list,by){
+  const g1=by==='sede'?m=>sedeKey(m):m=>sisOf(m),g2=by==='sede'?m=>sisOf(m):m=>sedeKey(m);
+  const lab1=(k,m)=>by==='sede'?sedeLbl(m):SIS[k].label,lab2=(k,m)=>by==='sede'?SIS[k].label:sedeLbl(m);
+  const out=[];
+  list.forEach(m=>{
+    const k1=g1(m),k2=g2(m);
+    let a=out.find(x=>x.k===k1);if(!a)out.push(a={k:k1,label:lab1(k1,m),subs:[]});
+    let b=a.subs.find(x=>x.k===k2);if(!b)a.subs.push(b={k:k2,label:lab2(k2,m),items:[]});
+    b.items.push(m);
+  });
+  if(by!=='sede')out.sort((a,b)=>a.k==='SGA'?-1:1);
+  return out;
+}
+const pctTxt=v=>(v*100).toFixed(1)+'%';
+const updMes=(m,pm)=>m.upd.filter(u=>(u.pm||String(u.fecha||'').slice(0,7))===pm).length;
+function aggStats(list){
+  const a={obligTotal:0,obligCumple:0,obligProc:0,obligNoCumple:0,obligSin:0,refTotal:0,infTotal:0,noAplica:0,all:0};
+  list.forEach(m=>{const s=stats(m);Object.keys(a).forEach(k=>a[k]+=s[k])});
+  a.pctObligTotal=a.obligTotal?a.obligCumple/a.obligTotal:0;
+  const ev=a.obligCumple+a.obligProc+a.obligNoCumple;a.pctObligEval=ev?a.obligCumple/ev:0;
+  a.pctAllWithNA=a.all?(a.obligCumple+a.noAplica)/a.all:0;
+  return a;
+}
 
 // matriz activa del Control de Cambios y del Reporte (desplegables)
 let cMxId='',rMxId='';
 const cMx=()=>cl.mx.find(x=>x.id===cMxId)||cl.mx[0];
-const rMx=()=>cl.mx.find(x=>x.id===rMxId)||cl.mx[0];
+const rMx=()=>cl.mx.find(x=>x.id===rMxId)||repList()[0]||cl.mx[0];
+const repList=()=>rMxId==='*'?cl.mx.slice():rMxId==='*SGA'||rMxId==='*SGSST'?cl.mx.filter(x=>sisOf(x)===rMxId.slice(1)):[cl.mx.find(x=>x.id===rMxId)||cl.mx[0]];
 const actMx=()=>tab==='cambios'?cMx():tab==='reporte'?rMx():(cl.mx.find(x=>x.id===tab)||cl.mx[0]);
-const mxOpts=sel=>cl.mx.map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.nombre)}</option>`).join('');
+const mxOpts=sel=>['SGA','SGSST'].map(sk=>{const L=cl.mx.filter(x=>sisOf(x)===sk);return L.length?`<optgroup label="${SIS[sk].icon} ${SIS[sk].label}">${L.map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.nombre)} · ${esc(sedeLbl(x))}</option>`).join('')}</optgroup>`:''}).join('');
 
 function periodoLabel(y,mo,d){return d?`Hasta el ${+d} de ${MESN[mo]} del ${y}`:`Hasta ${MESN[mo]} del ${y}`}
 function parsePeriodo(s){
@@ -1532,6 +1730,24 @@ function applySeedAdds(w){
     for(let k=NEW_CC.length-1;k>=0;k--)if(!m.upd.some(u=>u.id===NEW_CC[k].id))m.upd.unshift(makeCC(m,NEW_CC[k]));
     ch=true;
   }
+  if(!hasFlag(c,'menu-sgsst-2026-12')){
+    setFlag(c,'menu-sgsst-2026-12');
+    const a=sgMatrix(c);
+    if(a){
+      if(!a.sistema)a.sistema='SGA';
+      if(!a.color)a.color=c.color||'#005eb8';
+      const amb=fieldV(a,'Ámbito / sedes');
+      if(!amb||/^todas las sedes \(según/i.test(amb))setF(a,'Ámbito / sedes','Planta Arequipa');
+    }
+    if(!c.mx.some(m=>sisOf(m)==='SGSST')){
+      const cur=cl;cl=c;
+      const mm=mkMatrix({id:'sgsst_aqp',nombre:'Matriz Legal SGSST · Saint-Gobain',sistema:'SGSST',sede:'Planta Arequipa',rows:idxRows(SST_IDX),
+        guide:[['ALCANCE','Matriz de identificación y evaluación de requisitos legales y otros requisitos en Seguridad y Salud en el Trabajo aplicable a Saint-Gobain Productos para la Construcción S.A.C. – Planta Arequipa.'],['EXIGENCIA','Obligatoria: entra al cálculo de KPIs y requiere seguimiento y Plan de Acción. Referencial e Informativa: NO APLICA, excluidas del KPI.'],['EVALUACIÓN (OBLIGATORIAS)','CUMPLE (Verde), EN PROCESO (Ámbar), NO CUMPLE (Rojo).'],['CARGA DE REQUISITOS','Usar «Importar Excel» en modo Fusionar con el formato de matriz Saint-Gobain (mismos encabezados).']]});
+      cl=cur;
+      c.mx.push(mm);
+    }
+    ch=true;
+  }
   if(!hasFlag(c,'mx-nov-2026')){
     setFlag(c,'mx-nov-2026');
     const m=sgMatrix(c);
@@ -1545,17 +1761,81 @@ function applySeedAdds(w){
 // ---- REPORTE MENSUAL AUTOMÁTICO CON KPIs HASTA LA FECHA
 let repPer='';
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
-function renderReporte(){
-  const m=rMx();
+// Bloque de KPIs de una matriz para el reporte (se usa en el reporte individual y en el consolidado)
+function repBlock(m,per,perTxt,first,multi){
   m.upd.forEach(u=>completeUpd(m,u));
+  const st=stats(m),c=mxColor(m),sk=sisOf(m),exi=EXI(m),evi=ECI(m),rsp=CI(m,'resp'),nj=CI(m,'norma'),sj=CI(m,'sumilla');
+  const perUpd=m.upd.filter(u=>u.pm===per).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+  const conPlan=m.rows.filter(r=>r.t==='r'&&r.f[exi]==='Obligatoria'&&r.plan&&r.plan.length);
+  const avgPlan=conPlan.length?Math.round(conPlan.reduce((a,r)=>a+planProgress(r),0)/conPlan.length):0;
+  const pc=(a,b)=>b?(a/b*100).toFixed(1):'0.0';
+  return `<div class="${multi?'rep-blk':''} ${first?'first':''}" style="--mc:${c}">
+    ${multi?`<div class="rep-blk-h"><div><div class="t">${esc(m.nombre)}</div><div class="mu">${SIS[sk].icon} ${SIS[sk].label} · 📍 ${esc(sedeLbl(m))} · ${esc(m.tipo||'')}</div></div><span class="sis-b sis-${sk}">${SIS[sk].short}</span></div>`:''}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:10px 0">
+      <div class="bk pri-k" style="border-color:${c}"><b style="color:${c}">${pctTxt(st.pctObligTotal)}</b><span>Cumplimiento Legal Obligatorias</span><div class="mu" style="margin-top:2px">${st.obligCumple} de ${st.obligTotal} obligatorias</div></div>
+      <div class="bk"><b style="color:${c}">${pctTxt(st.pctAllWithNA)}</b><span>Cumplimiento Global (Todas)</span><div class="mu" style="margin-top:2px">${st.obligCumple+st.noAplica} de ${st.all} normas</div></div>
+      <div class="bk"><b style="color:#d97706">${st.obligProc}</b><span>Obligatorias En Proceso</span><div class="mu" style="margin-top:2px">${st.obligNoCumple} No Cumple · ${st.obligSin} Sin evaluar</div></div>
+      <div class="bk"><b style="color:#16a34a">${avgPlan}%</b><span>Avance Planes de Acción</span><div class="mu" style="margin-top:2px">${conPlan.length} normas con plan activo</div></div>
+      <div class="bk"><b style="color:#1d4e89">${perUpd.length}</b><span>Actualizaciones del periodo</span><div class="mu" style="margin-top:2px">${esc(perTxt)}</div></div>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:1fr 1.4fr">
+      <div class="kbox">
+        <h4>Resumen Ejecutivo de Evaluación (Obligatorias)</h4>
+        <div class="donut-wrap">${donutSVG(st)}</div>
+        <table class="st-tbl" style="margin-top:8px">
+          <thead><tr><th style="background:${c}">Clasificación / Evaluación</th><th style="background:${c}">Cant.</th><th style="background:${c}">%</th></tr></thead>
+          <tbody>
+            <tr><td>Obligatorias · CUMPLE</td><td><b>${st.obligCumple}</b></td><td>${pc(st.obligCumple,st.obligTotal)}%</td></tr>
+            <tr><td>Obligatorias · EN PROCESO</td><td><b>${st.obligProc}</b></td><td>${pc(st.obligProc,st.obligTotal)}%</td></tr>
+            <tr><td>Obligatorias · NO CUMPLE</td><td><b>${st.obligNoCumple}</b></td><td>${pc(st.obligNoCumple,st.obligTotal)}%</td></tr>
+            <tr><td>Obligatorias · SIN EVALUAR</td><td><b>${st.obligSin}</b></td><td>${pc(st.obligSin,st.obligTotal)}%</td></tr>
+            <tr class="tot-row"><td>TOTAL OBLIGATORIAS</td><td>${st.obligTotal}</td><td>100.0%</td></tr>
+            <tr><td>Referenciales / Informativas (NO APLICA)</td><td>${st.noAplica}</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="kbox">
+        <h4>Cumplimiento por Tema Principal (Índice)</h4>
+        ${mainTopics(m).map(t=>{
+          const b=st.byTopic[t.id]||{obligTotal:0,c:0,p:0,nc:0,sin:0,pct:0},tot=b.obligTotal||1;
+          return `<div style="margin-bottom:10px">
+            <div class="t-hd"><span>${esc(t.label)}</span><span>Cumple: <b>${b.c}</b> / ${b.obligTotal} oblig. (<b>${(b.pct*100).toFixed(1)}%</b>)</span></div>
+            <div class="t-bar" style="height:13px"><i style="width:${b.obligTotal?(b.c/tot*100):0}%;background:#22c55e"></i><i style="width:${b.obligTotal?(b.p/tot*100):0}%;background:#f59e0b"></i><i style="width:${b.obligTotal?(b.nc/tot*100):0}%;background:#ef4444"></i></div>
+            <div class="mu" style="margin-top:2px">Cumple: ${b.c} · En proceso: ${b.p} · No cumple: ${b.nc} · Sin evaluar: ${b.sin}</div>
+          </div>`;
+        }).join('')||'<p class="mu">Sin temas en el índice.</p>'}
+      </div>
+    </div>
+    <div class="kbox" style="margin-top:12px">
+      <h4>Seguimiento de Planes de Acción de Normas Obligatorias (${conPlan.length})</h4>
+      ${conPlan.length?`<div class="pn"><table>
+        <thead><tr><th>Correlativo</th><th>Norma</th><th>Responsable</th><th>Evaluación</th><th>Acciones</th><th>% Avance</th></tr></thead>
+        <tbody>${conPlan.map(r=>{const p=planProgress(r);return `<tr><td><b>${esc(r.corr)}</b></td><td>${esc(r.f[nj]||r.f[sj])}</td><td>${esc(r.f[rsp]||'')}</td><td><span class="${ecls(r.f[evi])}" style="padding:2px 6px;border-radius:4px">${esc(r.f[evi]||'SIN EVALUAR')}</span></td><td>${r.plan.map(a=>`• ${esc(a.accion)} (${esc(a.inicio)} → ${esc(a.fin)}: <b>${a.pct}%</b>)`).join('<br>')}</td><td><b>${p}%</b><div class="pa-mini"><i style="width:${p}%"></i></div></td></tr>`}).join('')}</tbody>
+      </table></div>`:`<p class="mu">No hay planes de acción cargados en esta matriz.</p>`}
+    </div>
+    <div class="kbox" style="margin-top:12px">
+      <h4>Actualizaciones Normativas del Periodo · ${esc(perTxt)} (${perUpd.length})</h4>
+      <div class="pn"><table>
+        <thead><tr><th>Correlativo</th><th>Fecha de publicación</th><th>Tipo</th><th>Norma</th><th>Exigencia</th><th>Interpretación / Sustento</th></tr></thead>
+        <tbody>
+          ${perUpd.length?perUpd.map(u=>`<tr><td><b>${esc(u.corr)}</b></td><td>${esc(fmtES(u.fecha))}</td><td>${esc(u.tipoCambio)}</td><td>${esc(u.norma)}</td><td>${esc(u.exigencia)}</td><td>${esc(u.obs)}</td></tr>`).join(''):`<tr><td colspan="6" style="text-align:center;color:var(--mu);padding:12px">No hay actualizaciones registradas para ${esc(perTxt)}.</td></tr>`}
+        </tbody>
+      </table></div>
+    </div>
+  </div>`;
+}
+function renderReporte(){
+  const L=repList(),multi=String(rMxId).startsWith('*');
+  L.forEach(m=>m.upd.forEach(u=>completeUpd(m,u)));
   const curPm=today().slice(0,7);
-  if(!repPer)repPer=[...new Set(m.upd.map(u=>u.pm).filter(p=>p&&p<=curPm))].sort().pop()||curPm;
+  if(!repPer)repPer=[...new Set(L.flatMap(m=>m.upd.map(u=>u.pm)).filter(p=>p&&p<=curPm))].sort().pop()||curPm;
   const [ry,rmo]=repPer.split('-').map(Number),perTxt=`${cap(MESN[rmo])} ${ry}`;
-  const perUpd=m.upd.filter(u=>u.pm===repPer).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
-  const st=stats(m,repCutoff);
-  const obligConPlan=m.rows.filter(r=>r.t==='r'&&r.f[10]==='Obligatoria'&&(r.plan&&r.plan.length>0));
-  const avgPlanAll=obligConPlan.length?Math.round(obligConPlan.reduce((a,r)=>a+planProgress(r),0)/obligConPlan.length):0;
-
+  const one=L[0];
+  const scope=rMxId==='*'?'Todas las matrices (consolidado)':rMxId==='*SGA'?'Todas las matrices SGA · Medio Ambiente':rMxId==='*SGSST'?'Todas las matrices SGSST · Seguridad y Salud':esc(one.nombre);
+  const A=aggStats(L);
+  const sel=`<option value="*" ${rMxId==='*'?'selected':''}>★ Todas las matrices (consolidado)</option>
+    ${['SGA','SGSST'].filter(k=>cl.mx.some(m=>sisOf(m)===k)).map(k=>`<option value="*${k}" ${rMxId==='*'+k?'selected':''}>★ Todas las ${SIS[k].short} (${SIS[k].label.split('· ')[1]})</option>`).join('')}
+    ${mxOpts(multi?'':one.id)}`;
   $('#pg').innerHTML=`
   <div class="card" id="rep-sheet">
     <div class="hdr">
@@ -1564,118 +1844,69 @@ function renderReporte(){
         <div>
           <div class="ti">REPORTE MENSUAL DE CUMPLIMIENTO LEGAL</div>
           <div class="rep-per">Periodo: ${esc(perTxt)}</div>
-          <div class="mu">Cliente: <b>${esc(cl.name)}</b> · Matriz: <b>${esc(m.nombre)}</b> · Sede: <b>${esc(sedeOf(m)||'No especificada')}</b> · Consultora: <b>${esc(W.brand.name)}</b></div>
+          <div class="mu">Cliente: <b>${esc(cl.name)}</b> · Matriz: <b>${scope}</b>${multi?` (${L.length})`:` · Sede: <b>${esc(sedeLbl(one))}</b> · ${SIS[sisOf(one)].label}`} · Consultora: <b>${esc(W.brand.name)}</b></div>
         </div>
       </div>
       <div class="no-print" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-        <label style="font-size:12px">Matriz: <select id="rmx">${mxOpts(m.id)}</select></label>
+        <label style="font-size:12px">Matriz: <select id="rmx" style="max-width:330px">${sel}</select></label>
         <label style="font-size:12px;display:flex;gap:4px;align-items:center">Periodo: ${selMes(rmo,'id="rpm"')}${selAnio(ry,'id="rpy"')}</label>
         <button class="pri" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
-        <button class="pri" data-a="exprep_xlsx">⬇ Exportar Reporte Excel</button>
-        <button data-t="${m.id}">← Matriz</button>
+        <button class="pri" data-a="exprep2">⬇ Exportar Reporte (Excel)</button>
       </div>
     </div>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0">
-      <div class="bk pri-k">
-        <b>${(st.pctObligTotal*100).toFixed(1)}%</b>
-        <span>Cumplimiento Legal Obligatorias</span>
-        <div class="mu" style="margin-top:2px">${st.obligCumple} de ${st.obligTotal} obligatorias</div>
-      </div>
-      <div class="bk">
-        <b>${(st.pctAllWithNA*100).toFixed(1)}%</b>
-        <span>Cumplimiento Global (Todas)</span>
-        <div class="mu" style="margin-top:2px">${st.obligCumple+st.noAplica} de ${st.all} normas</div>
-      </div>
-      <div class="bk">
-        <b style="color:#d97706">${st.obligProc}</b>
-        <span>Obligatorias En Proceso</span>
-        <div class="mu" style="margin-top:2px">${st.obligNoCumple} No Cumple · ${st.obligSin} Sin evaluar</div>
-      </div>
-      <div class="bk">
-        <b style="color:#16a34a">${avgPlanAll}%</b>
-        <span>Avance Planes de Acción</span>
-        <div class="mu" style="margin-top:2px">${obligConPlan.length} normas con plan activo</div>
-      </div>
+    ${multi?`
+    <div class="hk" style="margin-top:14px">
+      <div style="--kc:#0b2545"><b>${pctTxt(A.pctObligTotal)}</b><span>Cumplimiento obligatorias (consolidado)</span></div>
+      <div style="--kc:#1d4e89"><b>${pctTxt(A.pctAllWithNA)}</b><span>Cumplimiento global</span></div>
+      <div style="--kc:#22c55e"><b>${A.obligCumple}/${A.obligTotal}</b><span>Obligatorias que cumplen</span></div>
+      <div style="--kc:#f59e0b"><b>${A.obligProc}</b><span>En proceso</span></div>
+      <div style="--kc:#ef4444"><b>${A.obligNoCumple}</b><span>No cumple</span></div>
+      <div style="--kc:#64748b"><b>${A.obligSin}</b><span>Sin evaluar</span></div>
+      <div style="--kc:#1d4e89"><b>${L.reduce((a,m)=>a+updMes(m,repPer),0)}</b><span>Actualizaciones del periodo</span></div>
     </div>
-
-    <div class="kpi-grid" style="grid-template-columns:1fr 1.4fr">
-      <div class="kbox">
-        <h4>Resumen Ejecutivo de Evaluación (Obligatorias)</h4>
-        <div class="donut-wrap">${donutSVG(st,cl.color)}</div>
-        <table class="st-tbl" style="margin-top:8px">
-          <thead><tr><th>Clasificación / Evaluación</th><th>Cant.</th><th>%</th></tr></thead>
-          <tbody>
-            <tr><td>Obligatorias · CUMPLE</td><td><b>${st.obligCumple}</b></td><td>${st.obligTotal?(st.obligCumple/st.obligTotal*100).toFixed(1):'0.0'}%</td></tr>
-            <tr><td>Obligatorias · EN PROCESO</td><td><b>${st.obligProc}</b></td><td>${st.obligTotal?(st.obligProc/st.obligTotal*100).toFixed(1):'0.0'}%</td></tr>
-            <tr><td>Obligatorias · NO CUMPLE</td><td><b>${st.obligNoCumple}</b></td><td>${st.obligTotal?(st.obligNoCumple/st.obligTotal*100).toFixed(1):'0.0'}%</td></tr>
-            <tr><td>Obligatorias · SIN EVALUAR</td><td><b>${st.obligSin}</b></td><td>${st.obligTotal?(st.obligSin/st.obligTotal*100).toFixed(1):'0.0'}%</td></tr>
-            <tr class="tot-row"><td>TOTAL OBLIGATORIAS</td><td>${st.obligTotal}</td><td>100.0%</td></tr>
-            <tr><td>Referenciales / Informativas (NO APLICA)</td><td>${st.noAplica}</td><td>—</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="kbox">
-        <h4>Cumplimiento Gráfico y Porcentual por Tema Principal (Índice)</h4>
-        ${mainTopics(m).map(t=>{
-          const b=st.byTopic[t.id]||{obligTotal:0,c:0,p:0,nc:0,sin:0,pct:0};
-          const tot=b.obligTotal||1;
-          return `<div style="margin-bottom:12px">
-            <div class="t-hd"><span>${esc(t.label)}</span><span>Cumple: <b>${b.c}</b> / ${b.obligTotal} oblig. (<b>${(b.pct*100).toFixed(1)}%</b>)</span></div>
-            <div class="t-bar" style="height:14px">
-              <i style="width:${b.obligTotal?(b.c/tot*100):0}%;background:#22c55e"></i>
-              <i style="width:${b.obligTotal?(b.p/tot*100):0}%;background:#f59e0b"></i>
-              <i style="width:${b.obligTotal?(b.nc/tot*100):0}%;background:#ef4444"></i>
-            </div>
-            <div class="mu" style="margin-top:2px">Cumple: ${b.c} · En proceso: ${b.p} · No cumple: ${b.nc} · Sin evaluar: ${b.sin}</div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>
-
-    <div class="kbox" style="margin-top:12px">
-      <h4>Seguimiento de Planes de Acción de Normas Obligatorias (${obligConPlan.length})</h4>
-      ${obligConPlan.length?`<div class="pn"><table>
-        <thead><tr><th>Correlativo</th><th>Norma</th><th>Responsable</th><th>Evaluación</th><th>Acciones</th><th>% Avance Manual</th></tr></thead>
-        <tbody>
-          ${obligConPlan.map(r=>{
-            const pct=planProgress(r);
-            return `<tr>
-              <td><b>${esc(r.corr)}</b></td>
-              <td>${esc(r.f[4]||r.f[3])}</td>
-              <td>${esc(r.f[11])}</td>
-              <td><span class="${ecls(r.f[12])}" style="padding:2px 6px;border-radius:4px">${esc(r.f[12]||'SIN EVALUAR')}</span></td>
-              <td>${r.plan.map(a=>`• ${esc(a.accion)} (${esc(a.inicio)} → ${esc(a.fin)}: <b>${a.pct}%</b>)`).join('<br>')}</td>
-              <td><b>${pct}%</b><div class="pa-mini"><i style="width:${pct}%"></i></div></td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table></div>`:`<p class="mu">No hay planes de acción cargados aún. Haz clic en el botón <b>📋 Plan de Acción</b> en cualquier norma obligatoria de la matriz para registrar acciones y porcentajes de avance.</p>`}
-    </div>
-
-    <div class="kbox" style="margin-top:12px">
-      <h4>Actualizaciones Normativas del Periodo · ${esc(perTxt)} (${perUpd.length})</h4>
-      <div class="pn"><table>
-        <thead><tr><th>Correlativo</th><th>Fecha de publicación</th><th>Tipo</th><th>Norma</th><th>Exigencia</th><th>Interpretación / Sustento</th></tr></thead>
-        <tbody>
-          ${perUpd.length?'':`<tr><td colspan="6" style="text-align:center;color:var(--mu);padding:12px">No hay actualizaciones registradas para ${esc(perTxt)}.</td></tr>`}
-          ${perUpd.map(u=>`<tr>
-            <td><b>${esc(u.corr)}</b></td>
-            <td>${esc(fmtES(u.fecha))}</td>
-            <td>${esc(u.tipoCambio)}</td>
-            <td>${esc(u.norma)}</td>
-            <td>${esc(u.exigencia)}</td>
-            <td>${esc(u.obs)}</td>
-          </tr>`).join('')}
-        </tbody>
-      </table></div>
-    </div>
+    <div class="kbox"><h4>KPIs por matriz · ${esc(perTxt)}</h4><div class="pn"><table>
+      <thead><tr><th>Matriz</th><th>Sistema</th><th>Sede / ámbito</th><th>Requisitos</th><th>Obligatorias</th><th>Cumple</th><th>En proceso</th><th>No cumple</th><th>Sin evaluar</th><th>% Cumpl. Oblig.</th><th>% Global</th><th>Actualiz. periodo</th></tr></thead>
+      <tbody>${L.map(m=>{const s2=stats(m);return `<tr><td><span class="dot" style="background:${mxColor(m)}"></span><b>${esc(m.nombre)}</b></td><td><span class="sis-b sis-${sisOf(m)}">${SIS[sisOf(m)].short}</span></td><td>${esc(sedeLbl(m))}</td><td>${s2.all}</td><td>${s2.obligTotal}</td><td>${s2.obligCumple}</td><td>${s2.obligProc}</td><td>${s2.obligNoCumple}</td><td>${s2.obligSin}</td><td><b style="color:${mxColor(m)}">${s2.obligTotal?pctTxt(s2.pctObligTotal):'—'}</b><div class="mxc-bar" style="margin:3px 0 0;height:6px"><i style="width:${s2.pctObligTotal*100}%;background:#22c55e"></i></div></td><td>${pctTxt(s2.pctAllWithNA)}</td><td>${updMes(m,repPer)}</td></tr>`}).join('')}
+        <tr class="tot-row" style="background:#f1f5f9;font-weight:700"><td colspan="3">TOTAL CONSOLIDADO</td><td>${A.all}</td><td>${A.obligTotal}</td><td>${A.obligCumple}</td><td>${A.obligProc}</td><td>${A.obligNoCumple}</td><td>${A.obligSin}</td><td>${pctTxt(A.pctObligTotal)}</td><td>${pctTxt(A.pctAllWithNA)}</td><td>${L.reduce((a,m)=>a+updMes(m,repPer),0)}</td></tr>
+      </tbody></table></div></div>`:''}
+    ${L.map((m,k)=>repBlock(m,repPer,perTxt,k===0,multi)).join('')}
   </div>`;
-
   const rp=()=>{repPer=`${$('#rpy').value}-${String($('#rpm').value).padStart(2,'0')}`;renderReporte()};
   $('#rpm').onchange=rp;$('#rpy').onchange=rp;
-  $('#rmx').onchange=e=>{rMxId=e.target.value;repPer='';renderReporte()};
+  $('#rmx').onchange=e=>{rMxId=e.target.value;repPer='';render()};
+}
+
+// Reporte mensual en Excel (una o varias matrices): KPIs, por tema, actualizaciones del periodo y planes de acción
+async function repXlsx(L){
+  try{
+    if(!window.ExcelJS)return toast('No se pudo cargar el generador de Excel (revisa la conexión)');
+    const [ry,rmo]=repPer.split('-').map(Number),perTxt=`${cap(MESN[rmo])} ${ry}`;
+    const wb=new ExcelJS.Workbook();wb.creator=W.brand.name;
+    const fnt=x=>Object.assign({name:'Arial',size:9},x),th={style:'thin',color:{argb:'FF9AA5B1'}},bd={top:th,left:th,bottom:th,right:th},fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+    const A=c=>'FF'+String(c).slice(1).toUpperCase(),hdr=(row,c)=>row.eachCell(x=>{x.font=fnt({bold:true,color:{argb:'FFFFFFFF'}});x.fill=fill(c);x.border=bd;x.alignment={wrapText:true,vertical:'middle',horizontal:'center'}});
+    const ws=wb.addWorksheet('Reporte '+perTxt);
+    ws.columns=[{width:40},{width:10},{width:24},{width:11},{width:12},{width:9},{width:11},{width:11},{width:11},{width:13},{width:11},{width:13}];
+    ws.mergeCells('A1:L1');ws.getCell('A1').value='REPORTE MENSUAL DE CUMPLIMIENTO LEGAL';ws.getCell('A1').font=fnt({size:14,bold:true,color:{argb:A(cl.color)}});
+    ws.mergeCells('A2:L2');ws.getCell('A2').value='Periodo: '+perTxt;ws.getCell('A2').font=fnt({size:12,bold:true});
+    ws.mergeCells('A3:L3');ws.getCell('A3').value=`Cliente: ${cl.name} · Consultora: ${W.brand.name}`;
+    const h=ws.getRow(5);['MATRIZ','SISTEMA','SEDE / ÁMBITO','REQUISITOS','OBLIGATORIAS','CUMPLE','EN PROCESO','NO CUMPLE','SIN EVALUAR','% CUMPL. OBLIG.','% GLOBAL','ACTUALIZ. PERIODO'].forEach((t,i)=>h.getCell(i+1).value=t);hdr(h,A(cl.color));
+    let r=6;
+    L.forEach(m=>{const s2=stats(m),row=ws.getRow(r++);[m.nombre,sisOf(m),sedeLbl(m),s2.all,s2.obligTotal,s2.obligCumple,s2.obligProc,s2.obligNoCumple,s2.obligSin,s2.pctObligTotal,s2.pctAllWithNA,updMes(m,repPer)].forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.border=bd;c.font=fnt({bold:i===0||i===9})});
+      row.getCell(1).fill=fill(A(mxColor(m)));row.getCell(1).font=fnt({bold:true,color:{argb:'FFFFFFFF'}});row.getCell(10).numFmt='0.0%';row.getCell(11).numFmt='0.0%'});
+    if(L.length>1){const ag=aggStats(L),row=ws.getRow(r++);['TOTAL CONSOLIDADO','','',ag.all,ag.obligTotal,ag.obligCumple,ag.obligProc,ag.obligNoCumple,ag.obligSin,ag.pctObligTotal,ag.pctAllWithNA,L.reduce((a,m)=>a+updMes(m,repPer),0)].forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.border=bd;c.font=fnt({bold:true});c.fill=fill('FFF1F5F9')});row.getCell(10).numFmt='0.0%';row.getCell(11).numFmt='0.0%'}
+    r+=2;
+    const tw=wb.addWorksheet('Por tema');tw.columns=[{width:40},{width:44},{width:12},{width:10},{width:12},{width:12},{width:12},{width:12}];
+    hdr(tw.addRow(['MATRIZ','TEMA PRINCIPAL','OBLIGATORIAS','CUMPLE','EN PROCESO','NO CUMPLE','SIN EVALUAR','% CUMPLIMIENTO']),A(cl.color));
+    L.forEach(m=>{const s2=stats(m);mainTopics(m).forEach(t=>{const b=s2.byTopic[t.id]||{obligTotal:0,c:0,p:0,nc:0,sin:0,pct:0};const row=tw.addRow([m.nombre,t.label,b.obligTotal,b.c,b.p,b.nc,b.sin,b.pct]);row.getCell(8).numFmt='0.0%';row.eachCell(c=>{c.border=bd;c.font=fnt({})});row.getCell(1).font=fnt({bold:true,color:{argb:A(mxColor(m))}})})});
+    const uw=wb.addWorksheet('Actualizaciones periodo');uw.columns=[{width:34},{width:13},{width:14},{width:20},{width:40},{width:22},{width:13},{width:70}];
+    hdr(uw.addRow(['MATRIZ','CORRELATIVO','FECHA DE PUBLICACIÓN','TIPO','NORMA','ARTÍCULO','EXIGENCIA','INTERPRETACIÓN / SUSTENTO']),A(cl.color));
+    L.forEach(m=>m.upd.filter(u=>u.pm===repPer).forEach(u=>{const row=uw.addRow([m.nombre,u.corr,ISO_RE.test(u.fecha)?new Date(u.fecha+'T12:00:00Z'):u.fecha,u.tipoCambio,u.norma,u.articulo,u.exigencia,u.obs]);row.getCell(3).numFmt='dd/mm/yyyy';row.eachCell(c=>{c.border=bd;c.font=fnt({});c.alignment={wrapText:true,vertical:'top'}})}));
+    const pw=wb.addWorksheet('Planes de acción');pw.columns=[{width:34},{width:13},{width:44},{width:22},{width:14},{width:46},{width:11}];
+    hdr(pw.addRow(['MATRIZ','CORRELATIVO','NORMA','RESPONSABLE','EVALUACIÓN','ACCIÓN','% AVANCE']),A(cl.color));
+    L.forEach(m=>{const exi=EXI(m),evi=ECI(m),nj=CI(m,'norma'),rj=CI(m,'resp');m.rows.filter(x=>x.t==='r'&&x.f[exi]==='Obligatoria'&&x.plan&&x.plan.length).forEach(x=>x.plan.forEach(a=>{const row=pw.addRow([m.nombre,x.corr,x.f[nj],a.resp||x.f[rj]||'',x.f[evi]||'SIN EVALUAR',a.accion,(Number(a.pct)||0)/100]);row.getCell(7).numFmt='0%';row.eachCell(c=>{c.border=bd;c.font=fnt({});c.alignment={wrapText:true,vertical:'top'}})}))});
+    const name=`Reporte_Mensual_${slug(L.length>1?(rMxId==='*'?'Consolidado':'Consolidado_'+rMxId.slice(1)):L[0].nombre)}_${repPer}.xlsx`;
+    return saveFile(name,new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  }catch(e){toast('Error al exportar: '+(e&&e.message||e))}
 }
 
 function resumen(){
@@ -1689,12 +1920,14 @@ function resumen(){
     </div>
     <div class="pn" style="margin:12px 0">
       <table>
-        <thead><tr><th>Matriz</th><th>Total Normas</th><th>Obligatorias</th><th>Cumple</th><th>En Proceso</th><th>No Cumple</th><th>No Aplica</th><th>% Cumpl. Oblig.</th><th>% Cumpl. Global</th><th>Exportar</th></tr></thead>
+        <thead><tr><th>Matriz</th><th>Sistema</th><th>Sede / ámbito</th><th>Total Normas</th><th>Obligatorias</th><th>Cumple</th><th>En Proceso</th><th>No Cumple</th><th>No Aplica</th><th>% Cumpl. Oblig.</th><th>% Cumpl. Global</th><th>Exportar</th></tr></thead>
         <tbody>
           ${cl.mx.map(m=>{
             const s=stats(m);
             return `<tr>
-              <td><b>${esc(m.nombre)}</b></td>
+              <td><span class="dot" style="background:${mxColor(m)}"></span><b>${esc(m.nombre)}</b></td>
+              <td><span class="sis-b sis-${sisOf(m)}">${SIS[sisOf(m)].icon} ${SIS[sisOf(m)].short}</span></td>
+              <td>${esc(sedeLbl(m))}</td>
               <td>${s.all}</td>
               <td>${s.obligTotal}</td>
               <td>${s.obligCumple}</td>
@@ -1856,6 +2089,8 @@ document.addEventListener('click',async e=>{
     fMainTopic='';page=0;return render();
   }
 
+  const nm=e.target.closest('.mxc.new');
+  if(nm)return newMatrixDlg(nm.dataset.sis);
   const imgLogo=e.target.closest('[data-a="chlogo"]');
   if(imgLogo){
     return pickImg(u=>{cl.logo=u;save();render();toast('Logo de la empresa actualizado (se usará al exportar)')});
@@ -1871,6 +2106,12 @@ document.addEventListener('click',async e=>{
   const m=actMx(),i=+b.dataset.r,R=m&&m.rows;
 
   if(a==='clrflt'){q='';fExig='';fEval='';fSec='';fMainTopic='';colFilters={};page=0;return render()}
+  if(a==='navgrp'){navGroup=b.dataset.v;try{localStorage.setItem('olati_navgrp',navGroup)}catch(e){}return render(true)}
+  if(a==='hsis'){hSis=b.dataset.v;return renderHome()}
+  if(a==='repmx'){rMxId=b.dataset.k;repPer='';tab='reporte';return render()}
+  if(a==='updmx'){cMxId=b.dataset.k;tab='cambios';return render()}
+  if(a==='mxprop')return mxPropsDlg(cl.mx.find(x=>x.id===b.dataset.k)||M());
+  if(a==='exprep2')return repXlsx(repList());
   if(a==='cclr'){cQ='';cPer='';cEx='';cEv='';cFilt={};return renderCambios()}
   if(a==='idxedit'){idxEdit=!idxEdit;showIdx=true;return render(true)}
   if(a==='delmx')return delMatrix(b.dataset.k);
@@ -1886,11 +2127,7 @@ document.addEventListener('click',async e=>{
   if(a==='delupd'){m.upd.splice(i,1);save();render();return toast('Registro eliminado de Control de Actualizaciones')}
   if(a==='exprep_xlsx')return runExport(m,'xlsx',{paper:'a3',cols:m.cols.map((_,j)=>j),u:true});
 
-  if(a==='addm')return dlg(`<h3 style="margin:0">Nueva matriz legal</h3><label>Nombre<br><input name="n" style="width:100%" placeholder="Ej.: Seguridad y Salud (SST)"></label><label>Norma de referencia<br><input name="t" style="width:100%" placeholder="Ej.: ISO 45001"></label><label>Sede / ámbito de esta matriz<br><input name="s" style="width:100%" placeholder="Ej.: Planta Arequipa"></label>`,d=>{
-    const n=d.querySelector('[name=n]').value.trim()||'Nueva matriz',mm=up({nombre:n,tipo:d.querySelector('[name=t]').value.trim(),titulo:'MATRIZ DE REQUISITOS LEGALES - '+n.toUpperCase(),rows:[{t:'s',i:'1',n:'REQUISITOS GENERALES',d:0}]});
-    const sd=d.querySelector('[name=s]').value.trim();if(sd)setF(mm,'Ámbito / sedes',sd);
-    cl.mx.push(mm);tab=mm.id;cMxId=mm.id;rMxId=mm.id;save();render();
-  },'Crear');
+  if(a==='addm')return newMatrixDlg(b.dataset.sis);
 
   if(a==='expall'){for(const x of cl.mx){await runExport(x,b.dataset.f,{paper:'a3',cols:x.cols.map((_,j)=>j),u:true})}return}
   if(a==='expk')return expDlg(cl.mx.find(x=>x.id===b.dataset.k));
@@ -1912,6 +2149,80 @@ document.addEventListener('click',async e=>{
   else if(a==='imp')$('#fx').click();
   else if(a==='paste')pasteDlg();
 });
+
+// ---- NUEVA MATRIZ y PROPIEDADES (sistema, sede, color)
+const SST_IDX=[['1','REQUISITOS GENERALES'],['1.1','Sistema de Gestión de Seguridad y Salud en el Trabajo'],['1.2','Comité / Supervisor de SST'],['1.3','Capacitación, inducción y entrenamiento'],['1.4','Registros obligatorios del SGSST'],
+  ['2','GESTIÓN DE RIESGOS'],['2.1','Identificación de peligros, evaluación de riesgos y controles (IPERC)'],['2.2','Agentes físicos (ruido, iluminación, vibraciones, estrés térmico)'],['2.3','Agentes químicos y sustancias peligrosas'],['2.4','Ergonomía'],['2.5','Equipos de protección personal'],['2.6','Trabajos de alto riesgo'],['2.7','Instalaciones, máquinas y equipos'],
+  ['3','SALUD OCUPACIONAL'],['3.1','Exámenes médicos ocupacionales'],['3.2','Vigilancia de la salud de los trabajadores'],
+  ['4','PREPARACIÓN Y RESPUESTA ANTE EMERGENCIAS'],['4.1','Brigadas, simulacros y primeros auxilios'],['4.2','Prevención y protección contra incendios'],
+  ['5','ACCIDENTES, INCIDENTES Y ENFERMEDADES OCUPACIONALES'],['6','CONTRATISTAS, SERVICES Y TERCEROS'],['7','OTROS COMPROMISOS']];
+const SGA_IDX=[['1','REQUISITOS GENERALES'],['1.1','Obligaciones Generales'],['2','GESTIÓN AMBIENTAL'],['2.1','Instrumentos de Gestión Ambiental'],['2.2','Agua'],['2.3','Aire'],['2.4','Ruido'],['2.5','Suelo'],['2.6','Residuos sólidos'],['2.7','Gestión integral de sustancias químicas'],['2.8','Cambio climático'],['3','COMPROMISOS APLICABLES PARA CADA PLANTA'],['4','OTROS COMPROMISOS'],['5','ECONOMÍA CIRCULAR']];
+const idxRows=a=>a.map(([i,n])=>({t:'s',i,n,d:depthOf(i)}));
+function mkMatrix(o){
+  const sk=o.sistema==='SGSST'?'SGSST':'SGA';
+  const mm=up({id:o.id,nombre:o.nombre,tipo:o.tipo||SIS[sk].tipo,sistema:sk,color:o.color||SIS[sk].def,titulo:o.titulo||SIS[sk].titulo,
+    meta:{version:'01',vigencia:today().split('-').reverse().join('/'),actualizacion:today(),sedes:o.sede||'Por definir',elaborado:'OLATI Consulting',revisado:'Por definir',aprobado:'Por definir',codigo:'Por definir'},
+    rows:o.rows||[{t:'s',i:'1',n:'REQUISITOS GENERALES',d:0}],guide:o.guide||[]});
+  rebuildCorrelatives(mm);return mm;
+}
+function newMatrixDlg(sis){
+  const sk=sis==='SGSST'?'SGSST':'SGA';
+  const sedes=[...new Set(cl.mx.map(sedeLbl))];
+  dlg(`<h3 style="margin:0">Nueva matriz legal</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label>Sistema de gestión<br><select name="sis" id="nm_sis" style="width:100%"><option value="SGA" ${sk==='SGA'?'selected':''}>🌿 SGA · Medio Ambiente (ISO 14001)</option><option value="SGSST" ${sk==='SGSST'?'selected':''}>🦺 SGSST · Seguridad y Salud (ISO 45001)</option></select></label>
+      <label>Sede / ámbito<br><input name="s" list="dl_sedes" style="width:100%" placeholder="Ej.: Planta Arequipa"><datalist id="dl_sedes">${sedes.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
+    </div>
+    <label>Nombre de la matriz<br><input name="n" id="nm_n" style="width:100%" value="Matriz Legal ${SIS[sk].short} · "></label>
+    <div style="display:grid;grid-template-columns:1fr 120px;gap:8px">
+      <label>Norma de referencia<br><input name="t" id="nm_t" style="width:100%" value="${SIS[sk].tipo}"></label>
+      <label>Color<br><input type="color" name="c" id="nm_c" value="${SIS[sk].def}" style="width:100%;height:32px"></label>
+    </div>
+    <label>Índice inicial<br><select name="ix" id="nm_ix" style="width:100%">
+      <option value="base">Índice base sugerido del sistema (temas editables, sin requisitos)</option>
+      <option value="vacia">Vacío (solo «1. REQUISITOS GENERALES»)</option>
+      ${cl.mx.map(x=>`<option value="cp:${x.id}">Copiar índice (solo temas) de: ${esc(x.nombre)}</option>`).join('')}
+      ${cl.mx.map(x=>`<option value="full:${x.id}">Copiar requisitos de: ${esc(x.nombre)} (sin evaluaciones)</option>`).join('')}
+    </select></label>
+    <div class="mu">Luego puedes cargar los requisitos con «Importar Excel» en modo Fusionar.</div>`,d=>{
+    const q=n=>d.querySelector(`[name=${n}]`).value.trim();
+    const sist=q('sis'),sede=q('s'),ix=q('ix');
+    let rows;
+    if(ix==='vacia')rows=[{t:'s',i:'1',n:'REQUISITOS GENERALES',d:0}];
+    else if(ix==='base')rows=idxRows(sist==='SGSST'?SST_IDX:SGA_IDX);
+    else{
+      const src=cl.mx.find(x=>x.id===ix.split(':')[1]);
+      rows=clone(src.rows).filter(r=>ix.startsWith('full')||r.t==='s');
+      const ev=ECI(src),exi=EXI(src),dc=src.cols.findIndex(x=>x.type==='date'),ob=CI(src,'obs');
+      rows.forEach(r=>{delete r.id;if(r.t==='r'){r.plan=[];r._manualCorr=false;r.corr='';if(ev>=0)r.f[ev]=r.f[exi]==='Obligatoria'?'':'NO APLICA';if(dc>=0)r.f[dc]='';if(ob>=0)r.f[ob]=''}});
+    }
+    const mm=mkMatrix({nombre:q('n')||'Nueva matriz',sistema:sist,sede:sede||'Por definir',tipo:q('t'),color:q('c'),rows});
+    cl.mx.push(mm);tab=mm.id;cMxId=mm.id;rMxId=mm.id;save();render();
+    toast(`Matriz «${mm.nombre}» creada`);
+  },'Crear matriz');
+  const sync=()=>{const v=$('#nm_sis').value;$('#nm_t').value=SIS[v].tipo;$('#nm_c').value=SIS[v].def;const n=$('#nm_n');if(/^Matriz Legal (SGA|SGSST) · /.test(n.value))n.value=n.value.replace(/SGA|SGSST/,SIS[v].short)};
+  $('#nm_sis').onchange=sync;
+}
+function mxPropsDlg(m){
+  if(!m)return;
+  const sk=sisOf(m);
+  dlg(`<h3 style="margin:0;color:${mxColor(m)}">Propiedades de la matriz</h3>
+    <label>Nombre<br><input name="n" style="width:100%" value="${esc(m.nombre)}"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label>Sistema de gestión<br><select name="sis" style="width:100%"><option value="SGA" ${sk==='SGA'?'selected':''}>🌿 SGA · Medio Ambiente</option><option value="SGSST" ${sk==='SGSST'?'selected':''}>🦺 SGSST · Seguridad y Salud</option></select></label>
+      <label>Sede / ámbito<br><input name="s" style="width:100%" value="${esc(sedeOf(m))}" list="dl_sedes2"><datalist id="dl_sedes2">${[...new Set(cl.mx.map(sedeLbl))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 120px;gap:8px">
+      <label>Norma de referencia<br><input name="t" style="width:100%" value="${esc(m.tipo||'')}"></label>
+      <label>Color<br><input type="color" name="c" value="${mxColor(m)}" style="width:100%;height:32px"></label>
+    </div>`,d=>{
+    const q=n=>d.querySelector(`[name=${n}]`).value.trim();
+    m.nombre=q('n')||m.nombre;m.sistema=q('sis');m.tipo=q('t');m.color=q('c');
+    const sd=q('s');setF(m,m.fields.some(f=>nz(f[0])===nz('Sede / Planta'))?'Sede / Planta':'Ámbito / sedes',sd);
+    if(!m.fields.some(f=>/sede|ambito/i.test(nz(f[0]))))m.fields.push(['Ámbito / sedes',sd]);
+    save();render(true);toast('Propiedades actualizadas');
+  },'Guardar');
+}
 
 // ---- ÍNDICE EDITABLE: agregar subtemas, renombrar, renumerar, eliminar y arrastrar
 function snapDel(m){lastDel={id:m.id,rows:clone(m.rows),upd:clone(m.upd)}}
@@ -2014,7 +2325,7 @@ function moveItem(m,src,tgt,after,side){
 const clrDrop=()=>document.querySelectorAll('.drop-before,.drop-after,.drop-into,.dragging').forEach(x=>x.classList.remove('drop-before','drop-after','drop-into','dragging'));
 document.addEventListener('dragstart',e=>{
   const el=e.target.closest&&e.target.closest('[data-drag]');
-  if(!el||!['cambios','reporte','all'].every(t=>t!==tab))return;
+  if(!el||['cambios','reporte','all','home'].includes(tab))return;
   const m=M();if(!m)return;
   dragSrc={i:+el.dataset.drag,mx:m.id};
   (el.closest('tr')||el).classList.add('dragging');
@@ -2050,7 +2361,7 @@ function delMatrix(id){
   const k=cl.mx.indexOf(m);
   lastDelMx={cid:cl.id,k,m:clone(m)};
   cl.mx.splice(k,1);
-  if(tab===id)tab=cl.mx[0].id;
+  if(tab===id)tab='home';
   if(cMxId===id)cMxId='';if(rMxId===id)rMxId='';
   save();render();
   toast(`Matriz «${m.nombre}» eliminada`,'Deshacer',()=>{const c=W.cl.find(x=>x.id===lastDelMx.cid);if(!c)return;c.mx.splice(Math.min(lastDelMx.k,c.mx.length),0,lastDelMx.m);tab=lastDelMx.m.id;save();render()});
@@ -2094,18 +2405,20 @@ async function pickImg(cb){
   i.click();
 }
 
-$('#cpick').oninput=e=>{cl.color=e.target.value;document.documentElement.style.setProperty('--ac',cl.color);save()};
-$('#cs').onchange=e=>{cl=W.cl.find(c=>c.id===e.target.value);tab=null;page=0;q='';fExig='';fEval='';fSec='';fMainTopic='';colFilters={};render();save()};
+$('#cpick').oninput=e=>{const t=colorTarget();if(t)t.color=e.target.value;else cl.color=e.target.value;document.documentElement.style.setProperty('--ac',e.target.value);clearTimeout(window._cp);window._cp=setTimeout(()=>{save();render(true)},400)};
+$('#bnav').onclick=()=>{document.body.classList.toggle('nav-off');try{localStorage.setItem('olati_navoff',document.body.classList.contains('nav-off')?'1':'0')}catch(e){}};
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{const nav=$('#nav'),th=$('.top').offsetHeight;nav.style.top=th+'px';nav.style.height=`calc(100vh - ${th}px)`},150)});
+$('#cs').onchange=e=>{cl=W.cl.find(c=>c.id===e.target.value);tab='home';page=0;q='';fExig='';fEval='';fSec='';fMainTopic='';colFilters={};render();save()};
 
 $('#bnc').onclick=()=>dlg(`<h3 style="margin:0">Nuevo cliente</h3><label>Razón social<br><input name="n" style="width:100%" placeholder="Nombre del cliente"></label><label>Punto de partida<br><select name="m" style="width:100%"><option value="est">Solo estructura de índice Saint-Gobain (sin requisitos)</option><option value="cur">Copia de matriz actual (sin evaluaciones)</option><option value="vacia">Matriz vacía</option></select></label>`,d=>{
   const n=d.querySelector('[name=n]').value.trim()||'Nuevo cliente',m=d.querySelector('[name=m]').value;
-  const c=mkClient(n,m,cl);W.cl.push(c);cl=c;tab=null;save();render();
+  const c=mkClient(n,m,cl);W.cl.push(c);cl=c;tab='home';save();render();
 },'Crear');
 
 $('#bcl').onclick=()=>{
   dlg(`<h3 style="margin:0">Configuración del Cliente y Exportación</h3>
     <label>Razón social del cliente<br><input name="n" style="width:100%" value="${esc(cl.name)}"></label>
-    <label>Color de la matriz <input type="color" name="c" value="${cl.color}"></label>
+    <label>Color del cliente (inicio y reportes consolidados) <input type="color" name="c" value="${cl.color}"></label>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <button type="button" id="lg">Subir logo de la empresa…</button>
       <button type="button" id="lg_sg">Restaurar logo Saint-Gobain</button>
@@ -2120,7 +2433,7 @@ $('#bcl').onclick=()=>{
   $('#lg').onclick=()=>pickImg(u=>{cl.logo=u;save();$('#dg').close();render();toast('Logo de la empresa actualizado')});
   $('#lg_sg').onclick=()=>{cl.logo=SG_LOGO;save();$('#dg').close();render();toast('Logo Saint-Gobain restaurado')};
   $('#ce').onclick=()=>saveFile(`cliente_${slug(cl.name)}.json`,new Blob([JSON.stringify({olati:'cliente',...cl},rep)],{type:'application/json'}));
-  $('#cd').onclick=()=>{if(W.cl.length<2)return toast('Debe existir al menos un cliente');W.cl=W.cl.filter(c=>c!==cl);cl=W.cl[0];tab=null;save();$('#dg').close();render()};
+  $('#cd').onclick=()=>{if(W.cl.length<2)return toast('Debe existir al menos un cliente');W.cl=W.cl.filter(c=>c!==cl);cl=W.cl[0];tab='home';save();$('#dg').close();render()};
 };
 
 $('#bst').onclick=()=>{
@@ -2470,9 +2783,9 @@ function jsonFlow(j,name){
     j.cl.forEach(upC);
     if(d.querySelector('[name=md]:checked').value==='rep'){W={v:3,brand:j.brand||W.brand,cl:j.cl,cur:j.cur}}
     else j.cl.forEach(c=>{c.id=uid();W.cl.push(c)});
-    cl=W.cl.find(c=>c.id===W.cur)||W.cl[0];tab=null;save();render();toast('Respaldo cargado');
+    cl=W.cl.find(c=>c.id===W.cur)||W.cl[0];tab='home';save();render();toast('Respaldo cargado');
   },'Cargar');
-  if(j.mx||j.matrices){const c=upC(clone(j));c.id=uid();W.cl.push(c);cl=c;tab=null;save();render();return toast('Cliente cargado')}
+  if(j.mx||j.matrices){const c=upC(clone(j));c.id=uid();W.cl.push(c);cl=c;tab='home';save();render();return toast('Cliente cargado')}
   toast('Formato JSON no reconocido');
 }
 
@@ -2529,7 +2842,7 @@ const FILL={
 function imgSize(u){return new Promise(r=>{const i=new Image();i.onload=()=>r([i.width,i.height]);i.onerror=()=>r([3,1]);i.src=u})}
 
 async function xlsxBlob(m,o){
-  const ac='FF'+cl.color.slice(1).toUpperCase();
+  const ac='FF'+mxColor(m).slice(1).toUpperCase();
   const wb=new ExcelJS.Workbook();
   wb.creator=W.brand.name;wb.created=new Date();
   const fnt=x=>Object.assign({name:'Arial',size:9},x);
@@ -2723,7 +3036,7 @@ async function pdfBlob(m,o){
   await new Promise(r=>setTimeout(r,60));
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:'landscape',unit:'pt',format:o.paper||'a3'});
-  const PW=doc.internal.pageSize.getWidth(),PH=doc.internal.pageSize.getHeight(),mg=26,ac=hex(cl.color),cs=o.cols,ec=ECI(m),eci=cs.indexOf(ec),exi=cs.indexOf(EXI(m)),fs=PW>1000?7:6;
+  const PW=doc.internal.pageSize.getWidth(),PH=doc.internal.pageSize.getHeight(),mg=26,ac=hex(mxColor(m)),cs=o.cols,ec=ECI(m),eci=cs.indexOf(ec),exi=cs.indexOf(EXI(m)),fs=PW>1000?7:6;
 
   // Logo de la empresa cliente en encabezado
   const lg=exportLogo(),[lw,lh]=await imgSize(lg),hh=44;
@@ -2855,7 +3168,7 @@ function relink(){
   W.brand=W.brand||{name:'OLATI Consulting',foot:'OLATI Consulting · Servicio de Gestión Legal para Saint-Gobain',logo:''};
   if(addedCC)setTimeout(save,0);
   cl=W.cl.find(c=>c.id===cid)||W.cl.find(c=>c.id===W.cur)||W.cl[0];
-  if(!cl.mx.find(m=>m.id===tab)&&!['all','cambios','reporte'].includes(tab))tab=cl.mx[0]&&cl.mx[0].id;
+  if(!cl.mx.find(m=>m.id===tab)&&!['all','cambios','reporte','home'].includes(tab))tab='home';
 }
 
 let tmr;
@@ -2933,7 +3246,7 @@ function listen(){
   try{W=local&&local.cl&&local.cl.length?local:seedWS();W.cl.forEach(upC)}catch(e){W=seedWS()}
   if(applySeedAdds(W))setTimeout(save,0);
   W.brand=W.brand||{name:'OLATI Consulting',foot:'OLATI Consulting · Servicio de Gestión Legal para Saint-Gobain',logo:''};
-  cl=W.cl.find(c=>c.id===W.cur)||W.cl[0];tab=cl.mx[0]&&cl.mx[0].id;
+  cl=W.cl.find(c=>c.id===W.cur)||W.cl[0];tab='home';
   render();
   if(!dbRef){setStatus('off','Modo local: no se pudo cargar Firebase');return}
   setStatus('wait','Conectando con la base compartida…');
@@ -2943,7 +3256,7 @@ function listen(){
       const d=snap.data();W=await dec(d);cloud.base=clone(W);cloud.rev=d.rev||0;relink();render();
       cloud.ok=true;setStatus('ok','Conectado a la base compartida · '+hhmm());
     }else{
-      W=seedWS();applySeedAdds(W);cl=W.cl[0];tab=cl.mx[0].id;render();       // primera vez: se publica la matriz base
+      W=seedWS();applySeedAdds(W);cl=W.cl[0];tab='home';render();       // primera vez: se publica la matriz base
       cloud.ok=true;await flush();
     }
     listen();

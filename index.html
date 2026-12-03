@@ -122,7 +122,7 @@ tr.sec.d0 [contenteditable]:focus{color:var(--tx)}
 tr.sec.d1 td.t{padding-left:14px}
 tr.sec.d2 td.t{padding-left:26px}
 td.corr-c{font-weight:700;color:var(--ac);text-align:center;background:#fbfdff;font-size:12px}
-td.act{white-space:nowrap;text-align:center}
+td.act,table.mtx td.act{white-space:normal;text-align:center}
 td.act button{padding:2px 5px;font-size:11.5px;margin:1px}
 td input[type=date],td select{width:100%;font-size:12px;padding:3px 4px}
 
@@ -171,6 +171,22 @@ dialog textarea{width:100%;min-height:90px}
 td.auto,.auto{font-style:italic;background:#fffbea!important}
 .pf{display:flex;gap:3px}.pf select{min-width:0;flex:1;font-size:12px;padding:2px}td input[type=date],td select{font-size:12px;max-width:100%}
 td.auto[contenteditable]:focus{font-style:normal}
+/* Índice editable + arrastrar y soltar */
+.idx-it .ia{display:none;gap:2px;flex-shrink:0}
+.idx-panel.edit .idx-it .ia{display:inline-flex}
+.idx-panel.edit .idx-it .badge-cnt{display:none}
+.idx-it .ia button,.idx-hd button{padding:0 5px;font-size:11px;line-height:1.5}
+.idx-it[draggable=true]{cursor:grab}
+.dh{cursor:grab;display:inline-block;padding:0 4px;color:#94a3b8;font-size:13px;user-select:none;border-radius:4px}
+.dh:hover{background:#eef2f6;color:var(--ac)}
+.drop-before{box-shadow:inset 0 3px 0 var(--ac)!important}
+.drop-after{box-shadow:inset 0 -3px 0 var(--ac)!important}
+.drop-into{outline:2px dashed var(--ac);outline-offset:-2px}
+.dragging{opacity:.45}
+.exd{font-size:10.5px;color:#475569;margin-top:2px;white-space:pre-wrap;font-style:italic}
+.rep-per{font-size:14px;font-weight:700;color:var(--navy);margin-top:3px}
+button.danger{color:#b91c1c;border-color:#fca5a5}
+button.danger:hover{background:#fef2f2;border-color:#b91c1c}
 /* Print Styles for Monthly Report */
 @media print{
   .top,.tabs,.no-print{display:none!important}
@@ -234,7 +250,7 @@ const STD=[
   ['autor','AUTORIDAD ADMINISTRATIVA',20],
   ['exig','EXIGENCIA',15],
   ['resp','RESPONSABLE',18],
-  ['eval','ESTADO',16],
+  ['eval','EVALUACIÓN',16],
   ['fecha','FECHA DE VERIFICACIÓN',15],
   ['obs','OBSERVACIONES',26]
 ];
@@ -292,20 +308,33 @@ function normEval(v,exig){
 
 function rebuildCorrelatives(m){
   let curSec='1';
-  const counts={};
+  const counts={},remap={};
   m.rows.forEach(r=>{
     if(r.t==='s'){
       const id=String(r.i||'').trim().replace(/\.$/,'');
-      if(id)curSec=id;
+      if(id){curSec=id;r.d=id.split('.').length-1}
     }else if(r.t==='r'){
       r.sec=curSec;
       counts[curSec]=(counts[curSec]||0)+1;
       if(!r._manualCorr){
-        r.corr=`${curSec}-${String(counts[curSec]).padStart(2,'0')}`;
+        const nc=`${curSec}-${String(counts[curSec]).padStart(2,'0')}`;
+        if(r.corr&&r.corr!==nc)remap[nz(r.corr)]=nc;
+        r.corr=nc;
       }
     }
   });
+  // si un requisito cambió de correlativo (se movió, se insertó otro antes…), su registro en el Control de Actualizaciones lo sigue
+  if(Array.isArray(m.upd)&&Object.keys(remap).length)m.upd.forEach(u=>{const k=nz(u.corr);if(k&&remap[k]!=null)u.corr=remap[k]});
 }
+const sidOf=r=>String(r&&r.i||'').trim().replace(/\.$/,'');
+const depthOf=id=>String(id||'').split('.').length-1;
+// Fin del bloque de un tema (incluye sus subtemas)
+function blockEnd(m,i){const d=depthOf(sidOf(m.rows[i]));for(let k=i+1;k<m.rows.length;k++){const r=m.rows[k];if(r.t==='s'&&sidOf(r)&&depthOf(sidOf(r))<=d)return k}return m.rows.length}
+// Fin de los requisitos propios de un tema (antes del siguiente tema o subtema)
+function ownEnd(m,i){for(let k=i+1;k<m.rows.length;k++)if(m.rows[k].t==='s')return k;return m.rows.length}
+const secIdx=(m,id)=>m.rows.findIndex(r=>r.t==='s'&&sidOf(r)===id);
+// Temas principales (nivel 0) del índice de la matriz: alimentan los KPI por tema
+const mainTopics=m=>m.rows.filter(r=>r.t==='s'&&sidOf(r)&&depthOf(sidOf(r))===0).map(r=>({id:sidOf(r),label:`${sidOf(r)}. ${r.n||''}`}));
 
 function up(m){
   if(!m.id)m.id=m.key||uid();
@@ -408,7 +437,7 @@ async function idbGet(){try{const d=await idb();return await new Promise(res=>{c
 async function idbSet(v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,'ws');t.oncomplete=res;t.onerror=()=>rej(t.error)})}
 const rep=(k,v)=>(k[0]==='_'&&k!=='_manualCorr')?undefined:v;
 
-let W,cl,tab,page=0,q='',fExig='',fEval='',fSec='',fMainTopic='',colFilters={},showIdx=true,PS=40,lastDel,repCutoff=today();
+let idxEdit=false,dragSrc=null,lastDelMx=null,W,cl,tab,page=0,q='',fExig='',fEval='',fSec='',fMainTopic='',colFilters={},showIdx=true,PS=40,lastDel,repCutoff=today();
 
 function toast(t,btn,fn){
   const e=$('#tt');
@@ -441,13 +470,6 @@ function planProgress(r){
   return Math.round(sum/p.length);
 }
 
-const MAIN_TOPICS=[
-  {id:'1',label:'1. REQUISITOS GENERALES'},
-  {id:'2',label:'2. GESTIÓN AMBIENTAL'},
-  {id:'3',label:'3. COMPROMISOS APLICABLES PARA CADA PLANTA'},
-  {id:'4',label:'4. OTROS COMPROMISOS'},
-  {id:'5',label:'5. ECONOMÍA CIRCULAR'}
-];
 
 function stats(m,cutoffDate){
   const ec=ECI(m),exc=EXI(m);
@@ -456,7 +478,7 @@ function stats(m,cutoffDate){
     refTotal:0,infTotal:0,noAplica:0,all:0,
     byTopic:{}
   };
-  MAIN_TOPICS.forEach(t=>{
+  mainTopics(m).forEach(t=>{
     s.byTopic[t.id]={id:t.id,label:t.label,obligTotal:0,c:0,p:0,nc:0,sin:0,na:0,all:0,pct:0};
   });
 
@@ -532,8 +554,8 @@ function paintTop(){
   $('#tabs').innerHTML=
     cl.mx.map(m=>`<button data-t="${m.id}" class="${tab===m.id?'on':''}">${esc(m.nombre)}</button>`).join('')+
     `<button data-a="addm">＋ Matriz</button>`+
-    `<button data-t="cambios" class="${tab==='cambios'?'on':''}">🔄 Control de Cambios (${cl.mx.reduce((a,x)=>a+(x.upd||[]).length,0)})</button>`+
-    `<button data-t="reporte" class="${tab==='reporte'?'on':''}">📊 Reporte Mensual Automático</button>`+
+    `<button data-t="cambios" class="${tab==='cambios'?'on':''}">🔄 Control de Actualizaciones (${cl.mx.reduce((a,x)=>a+(x.upd||[]).length,0)})</button>`+
+    `<button data-t="reporte" class="${tab==='reporte'?'on':''}">📊 Reporte Mensual</button>`+
     `<button data-t="all" class="${tab==='all'?'on':''}">⬇ Resumen / Exportar</button>`;
 }
 
@@ -611,7 +633,7 @@ function render(keep){
   const pages=Math.max(1,Math.ceil(ix.length/PS));
   if(page>=pages)page=pages-1;
   const sl=ix.slice(page*PS,page*PS+PS);
-  const tw=m.cols.reduce((a,c)=>a+c.w*7,0)+310;
+  const tw=m.cols.reduce((a,c)=>a+c.w*7,0)+328;
 
   const pctC=st.obligTotal?(st.obligCumple/st.obligTotal*100):0;
   const pctP=st.obligTotal?(st.obligProc/st.obligTotal*100):0;
@@ -639,9 +661,9 @@ function render(keep){
     <!-- KPI PANEL (SOLO OBLIGATORIAS + CUMPLIMIENTO GLOBAL + POR TEMA PRINCIPAL DEL ÍNDICE) -->
     <div class="kpi-grid">
       <div class="kbox">
-        <h4><span>Estado · Normas Obligatorias (Seguimiento)</span><span class="mu">Solo Obligatorias</span></h4>
+        <h4><span>Evaluación · Normas Obligatorias (Seguimiento)</span><span class="mu">Solo Obligatorias</span></h4>
         <table class="st-tbl">
-          <thead><tr><th>ESTADO</th><th>CANTIDAD</th><th>% OBLIG.</th></tr></thead>
+          <thead><tr><th>EVALUACIÓN</th><th>CANTIDAD</th><th>% OBLIG.</th></tr></thead>
           <tbody>
             <tr><td><span class="dot" style="background:#22c55e"></span>CUMPLE</td><td><b>${st.obligCumple}</b></td><td>${pctC.toFixed(1)}%</td></tr>
             <tr><td><span class="dot" style="background:#f59e0b"></span>EN PROCESO</td><td><b>${st.obligProc}</b></td><td>${pctP.toFixed(1)}%</td></tr>
@@ -679,7 +701,7 @@ function render(keep){
 
       <div class="kbox">
         <h4><span>Cumplimiento por Tema Principal (Índice)</span><span class="mu">Clic para filtrar</span></h4>
-        ${MAIN_TOPICS.map(t=>{
+        ${mainTopics(m).map(t=>{
           const b=st.byTopic[t.id]||{obligTotal:0,c:0,p:0,nc:0,sin:0,pct:0};
           const tot=b.obligTotal||1;
           const wC=b.obligTotal?(b.c/tot*100):0;
@@ -711,7 +733,7 @@ function render(keep){
     <span style="width:1px;height:20px;background:var(--bd);margin:0 4px"></span>
     <input id="q" placeholder="Buscar norma, correlativo, artículo, sumilla…" value="${esc(q)}" size="26">
     <select id="fe">
-      <option value="">Todos los estados</option>
+      <option value="">Todas las evaluaciones</option>
       <option value="CUMPLE" ${fEval==='CUMPLE'?'selected':''}>CUMPLE (Verde)</option>
       <option value="EN PROCESO" ${fEval==='EN PROCESO'?'selected':''}>EN PROCESO (Ámbar)</option>
       <option value="NO CUMPLE" ${fEval==='NO CUMPLE'?'selected':''}>NO CUMPLE (Rojo)</option>
@@ -725,24 +747,31 @@ function render(keep){
   <div class="tb">
     <button data-a="togidx">${showIdx?'◧ Ocultar Índice':'◧ Mostrar Índice'}</button>
     <button class="pri" data-a="addr">＋ Requisito</button>
-    <button data-a="adds">＋ Sección Índice</button>
+    <button data-a="adds">＋ Tema del Índice</button>
     <button data-a="cols">Columnas…</button>
-    <button data-t="cambios">🔄 Control de Cambios (${m.upd.length})</button>
+    <button data-t="cambios">🔄 Control de Actualizaciones (${m.upd.length})</button>
     <button data-a="gd">Guía (${m.guide.length})</button>
     <span class="sp"></span>
     <button data-a="imp">Importar Excel Saint-Gobain…</button>
     <button data-a="paste">Pegar tabla…</button>
     <button class="pri" data-a="exp">⬇ Exportar (Excel / PDF)…</button>
+    <button class="danger" data-a="delmx" data-k="${m.id}" title="Eliminar esta matriz">🗑 Eliminar matriz</button>
   </div>
 
   <!-- SPLIT: ÍNDICE NAVEGABLE + MATRIZ EDITABLE -->
   <div class="split ${showIdx?'':'no-idx'}">
-    ${showIdx?`<aside class="idx-panel">
-      <div class="idx-hd"><span>ÍNDICE · SAINT-GOBAIN</span><button data-a="adds" style="padding:1px 6px;font-size:11px;color:#0f172a">＋</button></div>
+    ${showIdx?`<aside class="idx-panel ${idxEdit?'edit':''}">
+      <div class="idx-hd"><span>ÍNDICE</span><span style="display:flex;gap:3px">
+        ${idxEdit?`<button data-a="renum" title="Renumerar todo el índice en orden (1, 1.1, 1.2…)" style="color:#0f172a">🔢</button>`:''}
+        <button data-a="adds" title="Agregar tema principal" style="color:#0f172a">＋</button>
+        <button data-a="idxedit" title="Editar índice: renombrar, agregar subtemas, eliminar" style="color:#0f172a">${idxEdit?'✓ Listo':'✎ Editar'}</button>
+      </span></div>
+      ${idxEdit?`<div class="mu" style="padding:6px 10px;font-size:11px;background:#f8fafc;border-bottom:1px solid var(--bd)">Arrastra ⠿ un tema para moverlo (con sus subtemas y requisitos). También puedes arrastrar un requisito de la tabla y soltarlo sobre un tema.</div>`:''}
       <div class="idx-it ${!fSec&&!fMainTopic?'on':''}" data-sec=""><span>📋 Ver todo el índice</span><span class="badge-cnt">${st.obligTotal}/${st.all}</span></div>
-      ${secs.map(s=>`<div class="idx-it d${Math.min(s.d,2)} ${(fSec===s.id||(fMainTopic===s.id&&!fSec))?'on':''}" data-sec="${esc(s.id)}">
-        <span><b>${esc(s.id)}</b> ${esc(s.name)}</span>
+      ${secs.map(s=>`<div class="idx-it d${Math.min(s.d,2)} ${(fSec===s.id||(fMainTopic===s.id&&!fSec))?'on':''}" data-sec="${esc(s.id)}" draggable="true" data-drag="${s.rowIdx}" data-drop="${s.rowIdx}" data-side="1">
+        <span>${idxEdit?'<span class="dh">⠿</span>':''}<b>${esc(s.id)}</b> ${esc(s.name)}</span>
         <span class="badge-cnt" title="Obligatorias / Total">${s.obligCnt}/${s.cnt}</span>
+        <span class="ia"><button data-a="addsub" data-r="${s.rowIdx}" title="Agregar subtema dentro de ${esc(s.id)}">＋</button><button data-a="edsec" data-r="${s.rowIdx}" title="Renombrar / renumerar">✎</button><button data-a="delsec" data-r="${s.rowIdx}" title="Eliminar tema">✕</button></span>
       </div>`).join('')}
     </aside>`:''}
 
@@ -750,7 +779,7 @@ function render(keep){
       <div class="wrap">
         <table class="mtx" style="width:${tw}px">
           <colgroup>
-            <col style="width:78px">
+            <col style="width:96px">
             ${m.cols.map(c=>`<col style="width:${c.w*7}px">`).join('')}
             <col style="width:225px">
           </colgroup>
@@ -787,11 +816,12 @@ const ce=(i,c,v,extraCls='')=>`<td class="${extraCls}" contenteditable="true" sp
 function row(m,i){
   const x=m.rows[i];
   if(x.t==='s'){
-    return `<tr class="sec d${Math.min(x.d,2)}">
-      <td contenteditable="true" data-r="${i}" data-s="i">${esc(x.i)}</td>
+    return `<tr class="sec d${Math.min(x.d,2)}" data-drop="${i}">
+      <td style="white-space:nowrap"><span class="dh" draggable="true" data-drag="${i}" title="Arrastrar para mover el tema (con sus subtemas y requisitos)">⠿</span><span contenteditable="true" data-r="${i}" data-s="i">${esc(x.i)}</span></td>
       <td class="t" colspan="${m.cols.length}" contenteditable="true" data-r="${i}" data-s="n">${esc(x.n)}</td>
       <td class="act">
         <button data-a="ins" data-r="${i}" title="Insertar requisito debajo">＋ Req.</button>
+        <button data-a="addsub" data-r="${i}" title="Agregar subtema">＋ Subtema</button>
         <button data-a="up" data-r="${i}" title="Subir">▲</button>
         <button data-a="dn" data-r="${i}" title="Bajar">▼</button>
         <button data-a="del" data-r="${i}" title="Eliminar">✕</button>
@@ -804,13 +834,13 @@ function row(m,i){
   const pct=planProgress(x);
   const nAcc=(x.plan||[]).length;
 
-  return `<tr>
-    <td class="corr-c" contenteditable="true" data-r="${i}" data-corr="1" title="Correlativo vinculado al índice">${esc(x.corr||'')}</td>
+  return `<tr data-drop="${i}">
+    <td class="corr-c" style="white-space:nowrap"><span class="dh" draggable="true" data-drag="${i}" title="Arrastrar para mover (a otra fila o a un tema del índice)">⠿</span><span contenteditable="true" data-r="${i}" data-corr="1" title="Correlativo vinculado al índice">${esc(x.corr||'')}</span></td>
     ${m.cols.map((c,j)=>{
       const v=x.f[j]||'';
       if(c.type==='exig'||c.k==='exig'){
         const exUpper=exVal.toUpperCase();
-        return `<td class="ex-${exUpper}"><select class="ex-sel ex-${exUpper}" data-r="${i}" data-c="${j}">${EXIG_OPTS.map(o=>`<option value="${o}" ${o===exVal?'selected':''}>${esc(o)}</option>`).join('')}</select></td>`;
+        return `<td class="ex-${exUpper}"><select class="ex-sel ex-${exUpper}" data-r="${i}" data-c="${j}">${EXIG_OPTS.map(o=>`<option value="${o}" ${o===exVal?'selected':''}>${esc(o)}</option>`).join('')}</select>${x.exDet?`<div class="exd" title="Texto original de exigencia (Excel)">${esc(x.exDet)}</div>`:''}</td>`;
       }
       if(c.type==='eval'||c.k==='eval'){
         if(!isOblig){
@@ -866,7 +896,7 @@ function planDlg(m,rowIdx){
       </div>
 
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#f8fafc;padding:8px;border-radius:6px;border:1px solid var(--bd)">
-        <span style="font-size:12px"><b>Estado actual en matriz:</b></span>
+        <span style="font-size:12px"><b>Evaluación actual en matriz:</b></span>
         <select id="pa_ev" class="ev ${ecls(r.f[12])}" style="width:auto">
           <option value=""></option>
           ${EVAL_OBLIG_OPTS.map(o=>`<option value="${o}" ${o===String(r.f[12]||'').toUpperCase()?'selected':''}>${o}</option>`).join('')}
@@ -949,6 +979,14 @@ const CI=(m,k)=>m.cols.findIndex(c=>c.k===k);
 const MESES={enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,setiembre:9,septiembre:9,octubre:10,noviembre:11,diciembre:12};
 const MESN=['','enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
 const ISO_RE=/^\d{4}-\d\d-\d\d$/;
+// Textos automáticos antiguos que ya no deben aparecer en Observaciones (campo reservado al cliente)
+const OBS_AUTO_RE=/^Registrado en Control de (Cambios|Actualizaciones)\b.*$/i;
+function cleanObs(v){
+  let t=String(v==null?'':v);
+  const k=t.search(/\[(Incorporado )?Ctrl\. (Cambios|Actualizaciones)[^\]]*\]/);
+  if(k>=0)t=t.slice(0,k);
+  return t.split('\n').filter(l=>!OBS_AUTO_RE.test(l.trim())).join('\n').trim();
+}
 const TIPOS_CAMBIO=['Nueva normativa','Actualización normativa'];
 const fmtES=iso=>ISO_RE.test(String(iso||''))?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):String(iso||'');
 const sedeOf=m=>fieldV(m,'Sede / Planta')||fieldV(m,'Ámbito / sedes')||'';
@@ -1032,7 +1070,7 @@ function completeUpd(m,u,secHint){
   const rvBy=(m.fields.find(x=>nz(x[0])===nz('Revisado por'))||[0,''])[1];
   fill('resp','',rvBy||'Responsable EHS');
   if(fcJ>=0&&!ISO_RE.test(String(u.f[fcJ]||'')))u.f[fcJ]=u.fecha;
-  fill('obs','',`Registrado en Control de Cambios (${fmtES(u.fecha)}).`);
+  {const oj=g('obs');if(oj>=0&&OBS_AUTO_RE.test(String(u.f[oj]||'').trim()))u.f[oj]=''} // Observaciones: las llena el cliente (cumplimiento)
   // espejo en campos heredados (informes y exportaciones)
   u.norma=u.f[g('norma')];u.articulo=u.f[g('articulo')];u.obs=u.f[g('interp')];
   u.exigencia=exJ>=0?u.f[exJ]:u.exigencia;u.estado=evJ>=0?u.f[evJ]:u.estado;
@@ -1058,10 +1096,6 @@ function syncUpdateToMatrix(m,u,j){
     if(String(u.f[jj]||'').trim()&&!(u.inf||[]).includes(jj))t.f[jj]=u.f[jj];
   };
   if(j==null){m.cols.forEach((c,jj)=>copy(jj))}else copy(j);
-  if(j==null||j===inI||j===obI){
-    const stamp=`[Ctrl. Cambios ${fmtES(u.fecha)}] ${u.obs||''}`.trim();
-    if(obI>=0&&!String(t.f[obI]||'').includes(stamp))t.f[obI]=(t.f[obI]?t.f[obI]+'\n':'')+stamp;
-  }
   if(fcI>=0)t.f[fcI]=today();
   setF(m,'Última actualización',today());
   return true;
@@ -1098,7 +1132,7 @@ function incorporarCambio(m,i){
     completeUpd(m,u,secId);
     const nr={t:'r',corr:'',sec:secId,plan:[],f:u.f.slice()};
     const obI=CI(m,'obs'),fcI=CI(m,'fecha');
-    if(obI>=0)nr.f[obI]=`[Incorporado Ctrl. Cambios ${fmtES(u.fecha)}] ${nr.f[obI]||u.obs||''}`.trim();
+    if(obI>=0)nr.f[obI]=cleanObs(nr.f[obI]);
     if(fcI>=0)nr.f[fcI]=today();
     insertRowInSection(m,nr,secId);
     u.corr=nr.corr;u.sec=secId;
@@ -1116,7 +1150,18 @@ function incorporarCambio(m,i){
 }
 
 // ---- celdas de la tabla
-let cQ='',cPer='';
+let cQ='',cPer='',cEx='',cEv='',cFilt={};
+// valor de un registro para los filtros por columna del Control de Actualizaciones
+function uval(m,u,k){
+  if(k==='corr')return u.corr||'(Sin vincular)';
+  if(k==='per')return u.periodo||'';
+  if(k==='fec')return fmtES(u.fecha);
+  if(k==='tipo')return u.tipoCambio||'';
+  const j=+String(k).slice(1),c=m.cols[j];if(!c)return '';
+  if(c.k==='exig')return normExig(u.f[j]);
+  if(c.k==='eval')return normExig(u.f[CI(m,'exig')])!=='Obligatoria'?'NO APLICA':(String(u.f[j]||'').toUpperCase()||'');
+  return String(u.f[j]||'');
+}
 function yearList(extra){const y=new Date().getFullYear(),a=new Set();for(let k=y-6;k<=y+4;k++)a.add(k);if(extra)a.add(+extra);return [...a].sort((p,q)=>p-q)}
 const selMes=(v,at)=>`<select ${at} title="Mes">${MESN.slice(1).map((n,k)=>`<option value="${k+1}" ${+v===k+1?'selected':''}>${n}</option>`).join('')}</select>`;
 const selAnio=(v,at)=>`<select ${at} title="Año">${yearList(v).map(y=>`<option ${+v===y?'selected':''}>${y}</option>`).join('')}</select>`;
@@ -1149,34 +1194,47 @@ function renderCambios(){
   m.upd.forEach(u=>completeUpd(m,u));
   const w0=$('.wrap'),sc=w0?[w0.scrollTop,w0.scrollLeft]:null;
   const pers=[...new Set(m.upd.map(u=>u.periodo))];
-  const list=m.upd.map((u,i)=>[u,i]).filter(([u])=>(!cPer||u.periodo===cPer)&&(!cQ||(u.f.join(' ')+' '+u.corr+' '+u.sec+' '+u.periodo+' '+fmtES(u.fecha)+' '+u.tipoCambio).toLowerCase().includes(cQ)));
+  const exJ=CI(m,'exig');
+  const list=m.upd.map((u,i)=>[u,i]).filter(([u])=>{
+    if(cPer&&u.periodo!==cPer)return false;
+    if(cQ&&!(u.f.join(' ')+' '+u.corr+' '+u.sec+' '+u.periodo+' '+fmtES(u.fecha)+' '+u.tipoCambio).toLowerCase().includes(cQ))return false;
+    if(cEx&&exJ>=0&&normExig(u.f[exJ])!==cEx)return false;
+    if(cEv){const ev=uval(m,u,'c'+CI(m,'eval'));if(cEv==='-'?ev!=='':ev!==cEv)return false}
+    for(const [k,set] of Object.entries(cFilt)){if(set&&set.size&&!set.has(uval(m,u,k)||'(Vacío)'))return false}
+    return true;
+  });
+  const fb=k=>`<button class="flt-btn ${cFilt[k]&&cFilt[k].size?'has-f':''}" data-ucf="${k}" title="Filtrar columna">▾</button>`;
+  const anyF=cQ||cPer||cEx||cEv||Object.values(cFilt).some(x=>x&&x.size);
   const nAuto=m.upd.reduce((a,u)=>a+u.inf.length,0),nLink=m.upd.filter(u=>u.corr&&m.rows.some(r=>r.t==='r'&&nz(r.corr)===nz(u.corr))).length;
   const tw=m.cols.reduce((a,c)=>a+c.w*7,0)+95+250+125+175+150;
   $('#pg').innerHTML=`
   <div class="card">
     <div class="hdr">
       <div>
-        <div class="ti">🔄 Control de Cambios y Actualizaciones Normativas</div>
-        <div class="mu">Mismo encabezado que la Matriz General: cada cambio lleva <b>todos</b> los campos. Se vincula por <b>Correlativo del Índice</b> y, al registrar o editar, <b>la matriz seleccionada se actualiza</b>.</div>
+        <div class="ti">🔄 Control de Actualizaciones Normativas</div>
+        <div class="mu">Mismo encabezado que la Matriz General: cada actualización lleva <b>todos</b> los campos. Se vincula por <b>Correlativo del Índice</b> y, al registrar o editar, <b>la matriz seleccionada se actualiza</b>.</div>
         <div class="mu" style="margin-top:3px"><b>${m.upd.length}</b> registros · <b>${nLink}</b> vinculados a la matriz · <span class="auto" style="padding:0 5px;border:1px solid #f1e3a6">celdas en cursiva amarilla</span> = completadas automáticamente (${nAuto}); verifícalas y corrígelas si corresponde.</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start">
-        <button class="pri" data-a="newupd">＋ Registrar Actualización / Cambio</button>
+        <button class="pri" data-a="newupd">＋ Registrar Actualización</button>
         <button data-t="${m.id}">← Volver a la matriz</button>
       </div>
     </div>
     <div class="fbar" style="margin-top:10px">
       <label style="font-size:12px;font-weight:600">Matriz: <select id="cmx" style="min-width:240px">${mxOpts(m.id)}</select></label>
-      <input id="cq" placeholder="Buscar en el control de cambios…" value="${esc(cQ)}" size="26">
+      <input id="cq" placeholder="Buscar en el control de actualizaciones…" value="${esc(cQ)}" size="26">
       <select id="cper"><option value="">Todos los periodos</option>${pers.map(p=>`<option ${cPer===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
+      <select id="cex"><option value="">Toda exigencia</option>${EXIG_OPTS.map(o=>`<option ${cEx===o?'selected':''}>${o}</option>`).join('')}</select>
+      <select id="cev"><option value="">Todas las evaluaciones</option>${EVAL_OBLIG_OPTS.concat(['NO APLICA']).map(o=>`<option ${cEv===o?'selected':''}>${o}</option>`).join('')}<option value="-" ${cEv==='-'?'selected':''}>Sin evaluar (Obligatorias)</option></select>
+      ${anyF?`<button data-a="cclr" class="danger">✕ Limpiar filtros</button>`:''}
       <span class="mu">${list.length} de ${m.upd.length} registros${sedeOf(m)?' · Sede: <b>'+esc(sedeOf(m))+'</b>':''}</span>
     </div>
     <div class="wrap" style="margin-top:6px;max-height:72vh">
       <table class="mtx" style="width:${tw}px">
         <colgroup><col style="width:95px"><col style="width:250px"><col style="width:125px"><col style="width:175px">${m.cols.map(c=>`<col style="width:${c.w*7}px">`).join('')}<col style="width:150px"></colgroup>
         <thead><tr>
-          <th>CORRELATIVO ÍNDICE</th><th>PERIODO</th><th>FECHA DEL CAMBIO</th><th>TIPO DE CAMBIO</th>
-          ${m.cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}
+          <th><div class="th-in"><span>CORRELATIVO ÍNDICE</span>${fb('corr')}</div></th><th><div class="th-in"><span>PERIODO</span>${fb('per')}</div></th><th><div class="th-in"><span>FECHA DE PUBLICACIÓN</span>${fb('fec')}</div></th><th><div class="th-in"><span>TIPO DE ACTUALIZACIÓN</span>${fb('tipo')}</div></th>
+          ${m.cols.map((c,j)=>`<th><div class="th-in"><span>${esc(c.label)}</span>${fb('c'+j)}</div></th>`).join('')}
           <th>ACCIONES</th>
         </tr></thead>
         <tbody>
@@ -1196,7 +1254,9 @@ function renderCambios(){
   const refocus=()=>{const i=$('#cq');i.focus();i.setSelectionRange(cQ.length,cQ.length)};
   $('#cq').oninput=e=>{cQ=e.target.value.toLowerCase();clearTimeout(window._cq);window._cq=setTimeout(()=>{renderCambios();refocus()},300)};
   $('#cper').onchange=e=>{cPer=e.target.value;renderCambios()};
-  $('#cmx').onchange=e=>{cMxId=e.target.value;cQ='';cPer='';renderCambios()};
+  $('#cmx').onchange=e=>{cMxId=e.target.value;cQ='';cPer='';cEx='';cEv='';cFilt={};renderCambios()};
+  $('#cex').onchange=e=>{cEx=e.target.value;renderCambios()};
+  $('#cev').onchange=e=>{cEv=e.target.value;renderCambios()};
 }
 
 document.addEventListener('focusout',e=>{
@@ -1249,8 +1309,8 @@ function updModal(m0,editIdx){
   const isOtro=!TIPOS_CAMBIO.includes(u.tipoCambio),otroTxt=isOtro&&u.tipoCambio!=='Otro'?u.tipoCambio:'';
   const secOpts=mm=>mm.rows.filter(s=>s.t==='s'&&s.i).map(s=>`<option value="${esc(String(s.i).replace(/\.$/,''))}">${esc(s.i)} ${esc(s.n)}</option>`).join('');
   const corrOpts=mm=>mm.rows.filter(r=>r.t==='r').map(r=>`<option value="${esc(r.corr)}">${esc(r.corr)} · ${esc(String(r.f[4]||'').slice(0,65))}</option>`).join('');
-  dlg(`<h3 style="margin:0;color:var(--ac)">${isNew?'Registrar Actualización en Control de Cambios':'Editar y Sincronizar con la Matriz'}</h3>
-    <label>Matriz a la que se aplica el cambio<br>
+  dlg(`<h3 style="margin:0;color:var(--ac)">${isNew?'Registrar Actualización en Control de Actualizaciones':'Editar y Sincronizar con la Matriz'}</h3>
+    <label>Matriz a la que se aplica la actualización<br>
       ${isNew?`<select id="um_mx" name="mx" style="width:100%">${mxOpts(m.id)}</select>`:`<input value="${esc(m.nombre)}" disabled style="width:100%">`}
     </label>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -1269,10 +1329,10 @@ function updModal(m0,editIdx){
       </label>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px">
-      <label>Fecha del cambio<br><input type="date" id="um_fecha" name="fecha" value="${esc(u.fecha)}" style="width:100%"></label>
+      <label>Fecha de publicación<br><input type="date" id="um_fecha" name="fecha" value="${esc(u.fecha)}" style="width:100%"></label>
       <div>Periodo (hasta…)<br><div class="pf" style="margin-top:2px">${selMes(+pm,'id="um_pmes" name="pmes"')}${selAnio(py,'id="um_panio" name="panio"')}${selDia(u.pd,'id="um_pdia" name="pdia"')}</div>
         <div class="mu" id="um_plabel" style="font-size:11px;margin-top:2px"></div></div>
-      <label>Tipo de cambio<br>
+      <label>Tipo de actualización<br>
         <select id="um_tipo" name="tipoSel" style="width:100%">${TIPOS_CAMBIO.concat(['Otro']).map(o=>`<option ${(o==='Otro'?isOtro:o===u.tipoCambio)?'selected':''}>${o}</option>`).join('')}</select>
         <input name="tipoOtro" id="um_tipoOtro" value="${esc(otroTxt)}" placeholder="Especifique el tipo…" style="width:100%;margin-top:3px;display:${isOtro?'block':'none'}">
       </label>
@@ -1281,7 +1341,7 @@ function updModal(m0,editIdx){
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
       <label>Artículo<br><input name="articulo" value="${esc(u.articulo)}" style="width:100%"></label>
       <label>Exigencia<br><select name="exigencia" style="width:100%">${EXIG_OPTS.map(o=>`<option ${o===u.exigencia?'selected':''}>${o}</option>`).join('')}</select></label>
-      <label>Estado en Matriz<br><select name="estado" style="width:100%">${EVAL_OBLIG_OPTS.map(o=>`<option ${o===u.estado?'selected':''}>${o}</option>`).join('')}</select></label>
+      <label>Evaluación en Matriz<br><select name="estado" style="width:100%">${EVAL_OBLIG_OPTS.map(o=>`<option ${o===u.estado?'selected':''}>${o}</option>`).join('')}</select></label>
     </div>
     <label>Interpretación / Sustento técnico<br><textarea name="obs">${esc(isNew?'':u.obs)}</textarea></label>
     <details><summary class="mu" style="cursor:pointer">Datos adicionales de la matriz (opcional: si los dejas vacíos se completan solos desde la fila vinculada)</summary>
@@ -1309,14 +1369,14 @@ function updModal(m0,editIdx){
       nu.corr='';nu.sec=secId;completeUpd(tm,nu,secId);
       const nr={t:'r',corr:'',sec:secId,plan:[],f:nu.f.slice()};
       const obI=CI(tm,'obs'),fcI=CI(tm,'fecha');
-      if(obI>=0)nr.f[obI]=`[Incorporado Ctrl. Cambios ${fmtES(nu.fecha)}] ${nu.obs}`;
+      if(obI>=0)nr.f[obI]=cleanObs(nr.f[obI]);
       if(fcI>=0)nr.f[fcI]=today();
       insertRowInSection(tm,nr,secId);
       nu.corr=nr.corr;
       if(isNew)tm.upd.unshift(nu);else tm.upd[editIdx]=nu;
       setF(tm,'Última actualización',today());
       cMxId=tm.id;save();render();
-      toast(`Norma incorporada en «${tm.nombre}» (índice ${nu.corr}) y registrada en Control de Cambios`);
+      toast(`Norma incorporada en «${tm.nombre}» (índice ${nu.corr}) y registrada en Control de Actualizaciones`);
     }else{
       const prevCorr=isNew?'':String(m.upd[editIdx].corr||'');
       nu.corr=q('corr');
@@ -1325,7 +1385,7 @@ function updModal(m0,editIdx){
       if(isNew)tm.upd.unshift(nu);else tm.upd[editIdx]=nu;
       const synced=syncUpdateToMatrix(tm,nu,null);
       cMxId=tm.id;save();render();
-      toast(synced?`Control de Cambios guardado y «${tm.nombre}» actualizada (${nu.corr})`:`Control de Cambios guardado en «${tm.nombre}» (sin vincular a la matriz)`);
+      toast(synced?`Control de Actualizaciones guardado y «${tm.nombre}» actualizada (${nu.corr})`:`Control de Actualizaciones guardado en «${tm.nombre}» (sin vincular a la matriz)`);
     }
   },'Guardar y Actualizar Matriz');
   // ---- comportamiento del formulario
@@ -1355,30 +1415,143 @@ function updModal(m0,editIdx){
 }
 
 // ---- Registros nuevos (Nov-2026) que se agregan una sola vez a la primera matriz del cliente Saint-Gobain
-const NEW_CC=[{"sec": "1.1", "tema": "Emergencias y SST", "asp": "Todos", "org": "MTPE", "sum": "Protocolo de SST ante el Fenómeno El Niño", "norma": "RM 341-2026-TR\nFecha: 01/11/2026", "art": "Art. 1; anexo pendiente de cotejo", "interp": "Art. 1 aprueba protocolo de SST. En Arequipa sirve como referencia para prevenir arrastre de polvo, derrames de productos químicos y afectación de almacenes por lluvias. No impone obligación ambiental autónoma.", "evid": "No exige evidencia específica al SGA; Plan de emergencia y registros (propuestos) (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "MTPE / SUNAFIL", "exig": "Referencial", "fecha": "2026-11-01", "id": "cc26-01", "tipo": "Nueva normativa", "obs": ""}, {"sec": "1.1", "tema": "Emergencias", "asp": "Lluvias intensas", "org": "PCM", "sum": "Estado de emergencia por peligro inminente asociado al FEN 2026–2027", "norma": "DS 149-2026-PCM\nFecha: 03/11/2026", "art": "Art. 1 y anexo", "interp": "Declara el estado de emergencia por un plazo de 60 días calendario ante el peligro inminente de intensas precipitaciones pluviales asociadas al Fenómeno El Niño 2026-2027, incluyendo al distrito de Arequipa (Cercado), donde se encuentra ubicada la planta de Saint-Gobain.\n\nEstablece la ejecución de medidas de reducción del riesgo, respuesta y rehabilitación por las autoridades competentes, con participación de las instituciones públicas y privadas involucradas.\n\nSi bien la norma no establece obligaciones ambientales específicas de cumplimiento directo para los titulares de actividades industriales, resulta relevante para el SGA de la planta Arequipa como instrumento de referencia para la gestión preventiva de riesgos ambientales, particularmente aquellos asociados a inundaciones, arrastre de materias primas, dispersión de residuos, derrames de sustancias químicas y potencial contaminación del suelo y agua.", "evid": "Evaluación de exposición y plan de contingencia (propuestos)", "per": "Durante emergencia", "aut": "PCM / INDECI", "exig": "Informativa", "fecha": "2026-11-03", "id": "cc26-02", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.1", "tema": "Instrumentos de Gestión Ambiental", "asp": "ITS y comunicación previa", "org": "PRODUCE", "sum": "Publicación de proyecto modificatorio de RM 283-2025-PRODUCE", "norma": "RM 00420-2026-PRODUCE\nFecha: 30/11/2026", "art": "Art. 1", "interp": "Publica proyecto de modificación de arts. 4, 7 y anexo 2 de RM 283-2025-PRODUCE. Para cambios de dosificación, equipos o infraestructura de Arequipa mantener evaluación conforme a norma vigente. Consulta 15 días calendario desde el día siguiente a publicación.", "evid": "Revisión del proyecto y aportes voluntarios", "per": "Consulta hasta 15/12/2026; no obligación", "aut": "PRODUCE – DGAAMI", "exig": "Informativa", "obs": "Proyecto normativo en consulta (Informativa – proyecto).", "fecha": "2026-11-30", "id": "cc26-03", "tipo": "Nueva normativa"}, {"sec": "2.2", "tema": "Agua", "asp": "Continuidad de suministro", "org": "SUNASS", "sum": "Disposiciones extraordinarias de fiscalización de prestadoras de saneamiento ante El Niño", "norma": "RCD 048-2026-SUNASS-CD", "art": "Art. 1 y anexo", "interp": "Establece disposiciones extraordinarias y temporales en materia de fiscalización de las empresas prestadoras de servicios de agua potable y saneamiento cuyos ámbitos de responsabilidad se encuentren comprendidos en declaratorias de estado de emergencia asociadas al Fenómeno El Niño, con la finalidad de garantizar la continuidad y sostenibilidad de dichos servicios.\n\nLa norma no establece obligaciones ambientales directas para Saint-Gobain – Planta Arequipa, debido a que su actividad económica corresponde a la industria manufacturera y su condición frente a los servicios de agua potable y saneamiento es la de usuario y no de prestador.\n\nPresenta relevancia informativa para el SGA de la planta, considerando las potenciales afectaciones a la continuidad del abastecimiento de agua y del servicio de alcantarillado proporcionados por SEDAPAR, en el contexto de la declaratoria de emergencia establecida mediante el D.S. N.° 149-2026-PCM.", "evid": "Plan de contingencia hídrica (propuesto)", "per": "Durante medidas excepcionales", "aut": "SUNASS", "exig": "Informativa", "fecha": "", "id": "cc26-04", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.2.2", "tema": "Agua", "asp": "Cloro residual", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 7393-2:2020 (revisada 2026)", "interp": "Método colorimétrico de cloro libre y total, si corresponde a monitoreo. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-05", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.3", "tema": "Aire", "asp": "NOx de motores diésel", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 22241-3:2019 (revisada 2026)", "interp": "Manipulación y almacenamiento de AUS 32 si se utiliza en flota o equipos. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-06", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.6.1", "tema": "Residuos sólidos", "asp": "Áreas degradadas", "org": "OEFA", "sum": "Actualización de inventarios nacionales de áreas degradadas e infraestructuras de residuos sólidos", "norma": "Res. 00039-2026-OEFA/DSIS\nFecha: 02/11/2026", "art": "Toda la norma", "interp": "Revisar inventarios y fichas para antecedentes de predios y gestión de residuos de construcción; no se acredita obligación directa.", "evid": "Consulta de inventario (propuesta)", "per": "Según revisión", "aut": "OEFA", "exig": "Informativa", "fecha": "2026-11-02", "id": "cc26-07", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.6.1", "tema": "Residuos sólidos", "asp": "Áreas degradadas", "org": "OEFA", "sum": "Actualización de fichas de información de áreas degradadas por residuos municipales y de construcción y demolición", "norma": "Res. 00040-2026-OEFA/DSIS\nFecha: 03/11/2026", "art": "Toda la norma", "interp": "Revisar inventarios y fichas para antecedentes de predios y gestión de residuos de construcción; no se acredita obligación directa.", "evid": "Consulta de inventario (propuesta)", "per": "Según revisión", "aut": "OEFA", "exig": "Informativa", "fecha": "2026-11-03", "id": "cc26-08", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.7", "tema": "Sustancias químicas", "asp": "Insumos fiscalizados", "org": "MEF", "sum": "Modifica Reglamento del DL 1126, aprobado por DS 044-2013-EF", "norma": "DS 240-2026-EF\nFecha: 04/11/2026", "art": "Art. 3: arts. 5.1, 6, 7 y 9.11 del DS 044-2013-EF", "interp": "Modifica el Reglamento del Decreto Legislativo N.° 1126, aprobado mediante D.S. N.° 044-2013-EF, fortaleciendo las facultades de control y fiscalización de la SUNAT respecto de la adquisición, almacenamiento, empleo, uso, transporte y destino de los insumos químicos y productos fiscalizados, independientemente de que sus usuarios cuenten o no con inscripción vigente en el Registro para el Control de los Bienes Fiscalizados.\n\nEn particular, el artículo 3 modifica los artículos 5, 6, 7 y el numeral 11 del artículo 9 del referido reglamento, ampliando el alcance de las acciones de fiscalización en establecimientos, almacenes y medios de transporte, y precisando las facultades de toma de muestras y análisis de sustancias químicas. Los usuarios están obligados a facilitar el ingreso a sus instalaciones y proporcionar la documentación objeto de control y fiscalización.\n\nPara Saint-Gobain – Planta Arequipa, cuya actividad industrial comprende la fabricación de pegamentos en polvo y el almacenamiento de materias primas y productos químicos, la aplicabilidad está condicionada al manejo de sustancias, productos, maquinarias o equipos comprendidos en el régimen de bienes fiscalizados.\n\nLa norma no incorpora por sí misma nuevas sustancias a la lista de bienes fiscalizados ni establece obligaciones generales para la totalidad de los productos químicos utilizados en la planta. Su finalidad es fortalecer los mecanismos de fiscalización y prevención del desvío de dichos bienes hacia actividades ilícitas.\n\nLas modificaciones serán exigibles a partir de los 60 días hábiles posteriores a su publicación, conforme a la Cuarta Disposición Complementaria Final, sin perjuicio de las obligaciones previamente vigentes establecidas en el Decreto Legislativo N.° 1126 y su reglamento.\nSi Arequipa utiliza bienes fiscalizados, el art. 7 exige facilitar acceso y proporcionar documentación a SUNAT. Arts. 5.1 y 6 amplían alcance del control a locales y transporte; art. 9.11 regula muestreo y tolerancias. Confirmar inventario y registro; no presume uso de IQBF.", "evid": "Documentación objeto de control y fiscalización; registro y sustentos de operaciones cuando corresponda.", "per": "En fiscalización; exigibilidad futura, verificar cómputo de vigencia", "aut": "SUNAT", "exig": "Obligatoria", "tipo": "Actualización normativa", "obs": "Las modificaciones serán exigibles a partir de los 60 días hábiles posteriores a su publicación.", "fecha": "2026-11-04", "id": "cc26-09"}, {"sec": "2.7", "tema": "Sustancias químicas", "asp": "Xileno", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 5280:2020 (revisada 2026)", "interp": "Especificaciones de xileno industrial; verificar inventario. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-10", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.8", "tema": "Cambio climático", "asp": "Seguimiento de medidas climáticas", "org": "MINAM", "sum": "Proyecto de lineamientos de monitoreo, evaluación y reporte de medidas de adaptación y mitigación", "norma": "RM D000366-2026-MINAM\nFecha: 11/11/2026", "art": "Publicación del proyecto", "interp": "Seguimiento de eventual aprobación; posible utilidad para gestión climática de la planta Arequipa. No crea obligación de implementar el proyecto.", "evid": "No exigida; revisión de proyecto", "per": "Consulta 15 días calendario desde día siguiente", "aut": "MINAM", "exig": "Informativa", "obs": "Proyecto normativo en consulta (Informativa – proyecto).", "fecha": "2026-11-11", "id": "cc26-11", "tipo": "Nueva normativa"}, {"sec": "2.8", "tema": "Información ambiental", "asp": "Gestión del conocimiento", "org": "MINAM", "sum": "Formaliza Comunidad de Práctica del SINIA", "norma": "RM D000374-2026-MINAM\nFecha: 13/11/2026", "art": "Toda la norma", "interp": "Referencia institucional para seguimiento de información ambiental; no se acredita obligación empresarial.", "evid": "No exigida", "per": "No aplica", "aut": "MINAM", "exig": "Informativa", "fecha": "2026-11-13", "id": "cc26-12", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.8", "tema": "Cambio climático", "asp": "Inventario GEI", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 14064-1:2020 (revisada 2026)", "interp": "Cuantificación y reporte organizacional de GEI; revisar referencia metodológica de Huella de Carbono. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-13", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.8", "tema": "Cambio climático", "asp": "Proyectos GEI", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 14064-2:2020 (revisada 2026)", "interp": "Cuantificación y seguimiento de reducciones o remociones a nivel de proyecto. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-14", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.8", "tema": "Cambio climático", "asp": "Metodologías climáticas", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 14080:2020 (revisada 2026)", "interp": "Marco metodológico para acciones climáticas. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-15", "tipo": "Nueva normativa", "obs": ""}, {"sec": "3.4", "tema": "Compromisos Arequipa", "asp": "Conservación y biodiversidad", "org": "Gobierno Regional de Arequipa", "sum": "Interés regional de postulación del Geoparque Colca y Volcanes de Andagua como OMEC", "norma": "Ordenanza Regional 565-AREQUIPA\nFecha: 19/11/2026", "art": "Objeto de la ordenanza; numeración pendiente de cotejo", "interp": "Declaración de interés regional de postulación; no equivale a una restricción nueva de uso del suelo del Parque Industrial de Arequipa. No se identifica obligación directa para la planta.", "evid": "No exige evidencia ambiental específica; revisión interna recomendada.", "per": "Sin plazo empresarial", "aut": "GRA", "exig": "Informativa", "fecha": "2026-11-19", "id": "cc26-16", "tipo": "Nueva normativa", "obs": ""}, {"sec": "4", "tema": "Calidad de productos", "asp": "Concreto proyectado", "org": "INACAL", "sum": "Aprueba NTP sobre concreto y otros", "norma": "RD 000026-2026-INACAL/DN\nFecha: 16/11/2026", "art": "Art. 1: NTP 239.503 y 239.504:2026", "interp": "Revisar ensayos y especificaciones si el portafolio de aditivos o soluciones de concreto proyectado lo requiere.", "evid": "No exige evidencia específica al SGA; Especificaciones y ensayos si se adoptan (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-16", "id": "cc26-17", "tipo": "Nueva normativa", "obs": ""}, {"sec": "5", "tema": "Economía circular", "asp": "Reutilización de concreto", "org": "INACAL", "sum": "Aprueba NTP sobre concreto y otros", "norma": "RD 000026-2026-INACAL/DN\nFecha: 16/11/2026", "art": "Art. 1: NTP 239.505:2026", "interp": "Especificación técnica sobre incorporación de concreto fresco devuelto en nuevas tandas. Evaluar pertinencia para desarrollo de productos y clientes; no presume fabricación de concreto premezclado.", "evid": "No exige evidencia específica al SGA; Evaluación técnica voluntaria (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-16", "id": "cc26-18", "tipo": "Nueva normativa", "obs": ""}, {"sec": "5", "tema": "Economía circular", "asp": "Flujo de materiales", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 14052:2020 (revisada 2026)", "interp": "Contabilidad de costos de flujo de materiales en cadena de suministro. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-19", "tipo": "Nueva normativa", "obs": ""}, {"sec": "5", "tema": "Economía circular", "asp": "Envases", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 18601, 18602, 18604 y 18605:2020 (revisada 2026)", "interp": "Requisitos generales, optimización, reciclaje y valorización energética de envases. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-20", "tipo": "Nueva normativa", "obs": ""}];
+const NEW_CC=[{"sec": "1.1", "tema": "Emergencias y SST", "asp": "Todos", "org": "MTPE", "sum": "Protocolo de SST ante el Fenómeno El Niño", "norma": "RM 341-2026-TR\nFecha: 01/11/2026", "art": "Art. 1; anexo pendiente de cotejo", "interp": "Art. 1 aprueba protocolo de SST. En Arequipa sirve como referencia para prevenir arrastre de polvo, derrames de productos químicos y afectación de almacenes por lluvias. No impone obligación ambiental autónoma.", "evid": "No exige evidencia específica al SGA; Plan de emergencia y registros (propuestos) (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "MTPE / SUNAFIL", "exig": "Referencial", "fecha": "2026-11-01", "id": "cc26-01", "tipo": "Nueva normativa", "obs": ""}, {"sec": "1.1", "tema": "Emergencias", "asp": "Lluvias intensas", "org": "PCM", "sum": "Estado de emergencia por peligro inminente asociado al FEN 2026–2027", "norma": "DS 149-2026-PCM\nFecha: 03/11/2026", "art": "Art. 1 y anexo", "interp": "Declara el estado de emergencia por un plazo de 60 días calendario ante el peligro inminente de intensas precipitaciones pluviales asociadas al Fenómeno El Niño 2026-2027, incluyendo al distrito de Arequipa (Cercado), donde se encuentra ubicada la planta de Saint-Gobain.\n\nEstablece la ejecución de medidas de reducción del riesgo, respuesta y rehabilitación por las autoridades competentes, con participación de las instituciones públicas y privadas involucradas.\n\nSi bien la norma no establece obligaciones ambientales específicas de cumplimiento directo para los titulares de actividades industriales, resulta relevante para el SGA de la planta Arequipa como instrumento de referencia para la gestión preventiva de riesgos ambientales, particularmente aquellos asociados a inundaciones, arrastre de materias primas, dispersión de residuos, derrames de sustancias químicas y potencial contaminación del suelo y agua.", "evid": "Evaluación de exposición y plan de contingencia (propuestos)", "per": "Durante emergencia", "aut": "PCM / INDECI", "exig": "Informativa", "fecha": "2026-11-03", "id": "cc26-02", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.1", "tema": "Instrumentos de Gestión Ambiental", "asp": "ITS y comunicación previa", "org": "PRODUCE", "sum": "Publicación de proyecto modificatorio de RM 283-2025-PRODUCE", "norma": "RM 00420-2026-PRODUCE\nFecha: 30/11/2026", "art": "Art. 1", "interp": "Publica proyecto de modificación de arts. 4, 7 y anexo 2 de RM 283-2025-PRODUCE. Para cambios de dosificación, equipos o infraestructura de Arequipa mantener evaluación conforme a norma vigente. Consulta 15 días calendario desde el día siguiente a publicación.", "evid": "Revisión del proyecto y aportes voluntarios", "per": "Consulta hasta 15/12/2026; no obligación", "aut": "PRODUCE – DGAAMI", "exig": "Informativa", "obs": "", "fecha": "2026-11-30", "id": "cc26-03", "tipo": "Nueva normativa"}, {"sec": "2.2", "tema": "Agua", "asp": "Continuidad de suministro", "org": "SUNASS", "sum": "Disposiciones extraordinarias de fiscalización de prestadoras de saneamiento ante El Niño", "norma": "RCD 048-2026-SUNASS-CD", "art": "Art. 1 y anexo", "interp": "Establece disposiciones extraordinarias y temporales en materia de fiscalización de las empresas prestadoras de servicios de agua potable y saneamiento cuyos ámbitos de responsabilidad se encuentren comprendidos en declaratorias de estado de emergencia asociadas al Fenómeno El Niño, con la finalidad de garantizar la continuidad y sostenibilidad de dichos servicios.\n\nLa norma no establece obligaciones ambientales directas para Saint-Gobain – Planta Arequipa, debido a que su actividad económica corresponde a la industria manufacturera y su condición frente a los servicios de agua potable y saneamiento es la de usuario y no de prestador.\n\nPresenta relevancia informativa para el SGA de la planta, considerando las potenciales afectaciones a la continuidad del abastecimiento de agua y del servicio de alcantarillado proporcionados por SEDAPAR, en el contexto de la declaratoria de emergencia establecida mediante el D.S. N.° 149-2026-PCM.", "evid": "Plan de contingencia hídrica (propuesto)", "per": "Durante medidas excepcionales", "aut": "SUNASS", "exig": "Informativa", "fecha": "", "id": "cc26-04", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.2.2", "tema": "Agua", "asp": "Cloro residual", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 7393-2:2020 (revisada 2026)", "interp": "Método colorimétrico de cloro libre y total, si corresponde a monitoreo. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-05", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.3", "tema": "Aire", "asp": "NOx de motores diésel", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 22241-3:2019 (revisada 2026)", "interp": "Manipulación y almacenamiento de AUS 32 si se utiliza en flota o equipos. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-06", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.6.1", "tema": "Residuos sólidos", "asp": "Áreas degradadas", "org": "OEFA", "sum": "Actualización de inventarios nacionales de áreas degradadas e infraestructuras de residuos sólidos", "norma": "Res. 00039-2026-OEFA/DSIS\nFecha: 02/11/2026", "art": "Toda la norma", "interp": "Revisar inventarios y fichas para antecedentes de predios y gestión de residuos de construcción; no se acredita obligación directa.", "evid": "Consulta de inventario (propuesta)", "per": "Según revisión", "aut": "OEFA", "exig": "Informativa", "fecha": "2026-11-02", "id": "cc26-07", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.6.1", "tema": "Residuos sólidos", "asp": "Áreas degradadas", "org": "OEFA", "sum": "Actualización de fichas de información de áreas degradadas por residuos municipales y de construcción y demolición", "norma": "Res. 00040-2026-OEFA/DSIS\nFecha: 03/11/2026", "art": "Toda la norma", "interp": "Revisar inventarios y fichas para antecedentes de predios y gestión de residuos de construcción; no se acredita obligación directa.", "evid": "Consulta de inventario (propuesta)", "per": "Según revisión", "aut": "OEFA", "exig": "Informativa", "fecha": "2026-11-03", "id": "cc26-08", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.7", "tema": "Sustancias químicas", "asp": "Insumos fiscalizados", "org": "MEF", "sum": "Modifica Reglamento del DL 1126, aprobado por DS 044-2013-EF", "norma": "DS 240-2026-EF\nFecha: 04/11/2026", "art": "Art. 3: arts. 5.1, 6, 7 y 9.11 del DS 044-2013-EF", "interp": "Modifica el Reglamento del Decreto Legislativo N.° 1126, aprobado mediante D.S. N.° 044-2013-EF, fortaleciendo las facultades de control y fiscalización de la SUNAT respecto de la adquisición, almacenamiento, empleo, uso, transporte y destino de los insumos químicos y productos fiscalizados, independientemente de que sus usuarios cuenten o no con inscripción vigente en el Registro para el Control de los Bienes Fiscalizados.\n\nEn particular, el artículo 3 modifica los artículos 5, 6, 7 y el numeral 11 del artículo 9 del referido reglamento, ampliando el alcance de las acciones de fiscalización en establecimientos, almacenes y medios de transporte, y precisando las facultades de toma de muestras y análisis de sustancias químicas. Los usuarios están obligados a facilitar el ingreso a sus instalaciones y proporcionar la documentación objeto de control y fiscalización.\n\nPara Saint-Gobain – Planta Arequipa, cuya actividad industrial comprende la fabricación de pegamentos en polvo y el almacenamiento de materias primas y productos químicos, la aplicabilidad está condicionada al manejo de sustancias, productos, maquinarias o equipos comprendidos en el régimen de bienes fiscalizados.\n\nLa norma no incorpora por sí misma nuevas sustancias a la lista de bienes fiscalizados ni establece obligaciones generales para la totalidad de los productos químicos utilizados en la planta. Su finalidad es fortalecer los mecanismos de fiscalización y prevención del desvío de dichos bienes hacia actividades ilícitas.\n\nLas modificaciones serán exigibles a partir de los 60 días hábiles posteriores a su publicación, conforme a la Cuarta Disposición Complementaria Final, sin perjuicio de las obligaciones previamente vigentes establecidas en el Decreto Legislativo N.° 1126 y su reglamento.\nSi Arequipa utiliza bienes fiscalizados, el art. 7 exige facilitar acceso y proporcionar documentación a SUNAT. Arts. 5.1 y 6 amplían alcance del control a locales y transporte; art. 9.11 regula muestreo y tolerancias. Confirmar inventario y registro; no presume uso de IQBF.", "evid": "Documentación objeto de control y fiscalización; registro y sustentos de operaciones cuando corresponda.", "per": "En fiscalización; exigibilidad futura, verificar cómputo de vigencia", "aut": "SUNAT", "exig": "Obligatoria", "tipo": "Actualización normativa", "obs": "", "fecha": "2026-11-04", "id": "cc26-09"}, {"sec": "2.7", "tema": "Sustancias químicas", "asp": "Xileno", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 5280:2020 (revisada 2026)", "interp": "Especificaciones de xileno industrial; verificar inventario. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-10", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.8", "tema": "Cambio climático", "asp": "Seguimiento de medidas climáticas", "org": "MINAM", "sum": "Proyecto de lineamientos de monitoreo, evaluación y reporte de medidas de adaptación y mitigación", "norma": "RM D000366-2026-MINAM\nFecha: 11/11/2026", "art": "Publicación del proyecto", "interp": "Seguimiento de eventual aprobación; posible utilidad para gestión climática de la planta Arequipa. No crea obligación de implementar el proyecto.", "evid": "No exigida; revisión de proyecto", "per": "Consulta 15 días calendario desde día siguiente", "aut": "MINAM", "exig": "Informativa", "obs": "", "fecha": "2026-11-11", "id": "cc26-11", "tipo": "Nueva normativa"}, {"sec": "2.8", "tema": "Información ambiental", "asp": "Gestión del conocimiento", "org": "MINAM", "sum": "Formaliza Comunidad de Práctica del SINIA", "norma": "RM D000374-2026-MINAM\nFecha: 13/11/2026", "art": "Toda la norma", "interp": "Referencia institucional para seguimiento de información ambiental; no se acredita obligación empresarial.", "evid": "No exigida", "per": "No aplica", "aut": "MINAM", "exig": "Informativa", "fecha": "2026-11-13", "id": "cc26-12", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.8", "tema": "Cambio climático", "asp": "Inventario GEI", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 14064-1:2020 (revisada 2026)", "interp": "Cuantificación y reporte organizacional de GEI; revisar referencia metodológica de Huella de Carbono. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-13", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.8", "tema": "Cambio climático", "asp": "Proyectos GEI", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 14064-2:2020 (revisada 2026)", "interp": "Cuantificación y seguimiento de reducciones o remociones a nivel de proyecto. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-14", "tipo": "Nueva normativa", "obs": ""}, {"sec": "2.8", "tema": "Cambio climático", "asp": "Metodologías climáticas", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 14080:2020 (revisada 2026)", "interp": "Marco metodológico para acciones climáticas. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-15", "tipo": "Nueva normativa", "obs": ""}, {"sec": "3.4", "tema": "Compromisos Arequipa", "asp": "Conservación y biodiversidad", "org": "Gobierno Regional de Arequipa", "sum": "Interés regional de postulación del Geoparque Colca y Volcanes de Andagua como OMEC", "norma": "Ordenanza Regional 565-AREQUIPA\nFecha: 19/11/2026", "art": "Objeto de la ordenanza; numeración pendiente de cotejo", "interp": "Declaración de interés regional de postulación; no equivale a una restricción nueva de uso del suelo del Parque Industrial de Arequipa. No se identifica obligación directa para la planta.", "evid": "No exige evidencia ambiental específica; revisión interna recomendada.", "per": "Sin plazo empresarial", "aut": "GRA", "exig": "Informativa", "fecha": "2026-11-19", "id": "cc26-16", "tipo": "Nueva normativa", "obs": ""}, {"sec": "4", "tema": "Calidad de productos", "asp": "Concreto proyectado", "org": "INACAL", "sum": "Aprueba NTP sobre concreto y otros", "norma": "RD 000026-2026-INACAL/DN\nFecha: 16/11/2026", "art": "Art. 1: NTP 239.503 y 239.504:2026", "interp": "Revisar ensayos y especificaciones si el portafolio de aditivos o soluciones de concreto proyectado lo requiere.", "evid": "No exige evidencia específica al SGA; Especificaciones y ensayos si se adoptan (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-16", "id": "cc26-17", "tipo": "Nueva normativa", "obs": ""}, {"sec": "5", "tema": "Economía circular", "asp": "Reutilización de concreto", "org": "INACAL", "sum": "Aprueba NTP sobre concreto y otros", "norma": "RD 000026-2026-INACAL/DN\nFecha: 16/11/2026", "art": "Art. 1: NTP 239.505:2026", "interp": "Especificación técnica sobre incorporación de concreto fresco devuelto en nuevas tandas. Evaluar pertinencia para desarrollo de productos y clientes; no presume fabricación de concreto premezclado.", "evid": "No exige evidencia específica al SGA; Evaluación técnica voluntaria (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-16", "id": "cc26-18", "tipo": "Nueva normativa", "obs": ""}, {"sec": "5", "tema": "Economía circular", "asp": "Flujo de materiales", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 14052:2020 (revisada 2026)", "interp": "Contabilidad de costos de flujo de materiales en cadena de suministro. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-19", "tipo": "Nueva normativa", "obs": ""}, {"sec": "5", "tema": "Economía circular", "asp": "Envases", "org": "INACAL", "sum": "Aprueba NTP en versión 2026", "norma": "RD 000029-2026-INACAL/DN\nFecha: 26/11/2026", "art": "Arts. 1 y 2: NTP-ISO 18601, 18602, 18604 y 18605:2020 (revisada 2026)", "interp": "Requisitos generales, optimización, reciclaje y valorización energética de envases. Voluntaria salvo incorporación vinculante.", "evid": "No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).", "per": "Voluntaria / según adopción", "aut": "INACAL", "exig": "Referencial", "fecha": "2026-11-26", "id": "cc26-20", "tipo": "Nueva normativa", "obs": ""}];
 function makeCC(m,r){
   const col=k=>CI(m,k),f=Array(m.cols.length).fill('');
   const set=(k,v)=>{const j=col(k);if(j>=0)f[j]=v||''};
   set('tema',r.tema);set('aspecto',r.asp);set('organo',r.org);set('sumilla',r.sum);set('norma',r.norma);set('articulo',r.art);
   set('interp',r.interp);set('evid',r.evid);set('period',r.per);set('autor',r.aut);set('exig',r.exig);set('obs',r.obs);
-  const fecha=r.fecha||today(),pp=fecha.slice(0,4)+'-'+fecha.slice(5,7);
+  const fecha=r.fecha||'2026-11-30',pp=fecha.slice(0,4)+'-'+fecha.slice(5,7);
   const u={id:r.id,corr:'',sec:r.sec,periodo:periodoLabel(2026,11,''),fecha,tipoCambio:r.tipo,norma:r.norma,articulo:r.art,exigencia:r.exig,estado:'',obs:r.interp,f,inf:[],pm:'2026-11',pd:''};
   return completeUpd(m,u);
 }
+// ---- Datos nuevos de la matriz AQP al 30-nov-2026 (Excel «AQP-MATRIZ_RL_SGA_SAINT_GOBAIN_NOV_2026»). Se aplican UNA sola vez.
+const NEW_MX={"sec":{"i":"2.8","n":"Cambio Climático","d":1,"id":"mx26n-s28"},"rows":[{"id":"mx26n-01","sec":"1.1","after":"modificanelreglamentodelreportedeemergenciasambientalesdelasactividadesbajoelamb|2|articulo7formatosvirtualesdereportepreli","f":["Emergencias y SST","Fenómeno \nEl Niño","MTPE","Protocolo de SST ante el Fenómeno El Niño","RM 341-2026-TR\nFecha: 01/11/2026","Art. 1; anexo pendiente de cotejo","Art. 1 aprueba protocolo de SST. En Arequipa sirve como referencia para prevenir arrastre de polvo, derrames de productos químicos y afectación de almacenes por lluvias. No impone obligación ambiental autónoma.","No exige evidencia específica al SGA; Plan de emergencia y registros (propuestos) (recomendación, no obligación).","Voluntaria / según adopción","MTPE / SUNAFIL","Referencial","","","",""],"exDet":""},{"id":"mx26n-02","sec":"1.1","after":"rm3412026trfecha01112026|art1anexopendientedecotejo|art1apruebaprotocolodesstenarequipasirve","f":["Emergencias","Lluvias intensas","PCM","Estado de emergencia por peligro inminente asociado al FEN 2026–2027","DS 149-2026-PCM\nFecha: 03/11/2026","Art. 1 y anexo","Declara el estado de emergencia por un plazo de 60 días calendario ante el peligro inminente de intensas precipitaciones pluviales asociadas al Fenómeno El Niño 2026-2027, incluyendo al distrito de Arequipa (Cercado), donde se encuentra ubicada la planta de Saint-Gobain.\n\nEstablece la ejecución de medidas de reducción del riesgo, respuesta y rehabilitación por las autoridades competentes, con participación de las instituciones públicas y privadas involucradas.\n\nSi bien la norma no establece obligaciones ambientales específicas de cumplimiento directo para los titulares de actividades industriales, resulta relevante para el SGA de la planta Arequipa como instrumento de referencia para la gestión preventiva de riesgos ambientales, particularmente aquellos asociados a inundaciones, arrastre de materias primas, dispersión de residuos, derrames de sustancias químicas y potencial contaminación del suelo y agua.","Evaluación de exposición y plan de contingencia (propuestos)","Durante emergencia","PCM / INDECI","Informativa","","","",""],"exDet":""},{"id":"mx26n-03","sec":"2.7","after":"dsn0052026minamfecha08042026|segundadct|gestionarlaimplementacionprogresivadelos","f":["Gestión Integral de Sustancias Químicas","Insumos fiscalizados","MEF","Modifica Reglamento del DL 1126, aprobado por DS 044-2013-EF","DS 240-2026-EF\nFecha: 04/11/2026","Art. 3: arts. 5.1, 6, 7 y 9.11 del DS 044-2013-EF","Modifica el Reglamento del Decreto Legislativo N.° 1126, aprobado mediante D.S. N.° 044-2013-EF, fortaleciendo las facultades de control y fiscalización de la SUNAT respecto de la adquisición, almacenamiento, empleo, uso, transporte y destino de los insumos químicos y productos fiscalizados, independientemente de que sus usuarios cuenten o no con inscripción vigente en el Registro para el Control de los Bienes Fiscalizados.\n\nEn particular, el artículo 3 modifica los artículos 5, 6, 7 y el numeral 11 del artículo 9 del referido reglamento, ampliando el alcance de las acciones de fiscalización en establecimientos, almacenes y medios de transporte, y precisando las facultades de toma de muestras y análisis de sustancias químicas. Los usuarios están obligados a facilitar el ingreso a sus instalaciones y proporcionar la documentación objeto de control y fiscalización.\n\nPara Saint-Gobain – Planta Arequipa, cuya actividad industrial comprende la fabricación de pegamentos en polvo y el almacenamiento de materias primas y productos químicos, la aplicabilidad está condicionada al manejo de sustancias, productos, maquinarias o equipos comprendidos en el régimen de bienes fiscalizados.\n\nLa norma no incorpora por sí misma nuevas sustancias a la lista de bienes fiscalizados ni establece obligaciones generales para la totalidad de los productos químicos utilizados en la planta. Su finalidad es fortalecer los mecanismos de fiscalización y prevención del desvío de dichos bienes hacia actividades ilícitas.\n\nLas modificaciones serán exigibles a partir de los 60 días hábiles posteriores a su publicación, conforme a la Cuarta Disposición Complementaria Final, sin perjuicio de las obligaciones previamente vigentes establecidas en el Decreto Legislativo N.° 1126 y su reglamento.\nSi Arequipa utiliza bienes fiscalizados, el art. 7 exige facilitar acceso y proporcionar documentación a SUNAT. Arts. 5.1 y 6 amplían alcance del control a locales y transporte; art. 9.11 regula muestreo y tolerancias. Confirmar inventario y registro; no presume uso de IQBF.","Documentación objeto de control y fiscalización; registro y sustentos de operaciones cuando corresponda.","En fiscalización; exigibilidad futura, verificar cómputo de vigencia","SUNAT","Obligatoria \nA partir del 04/01/2027\n\nLas modificaciones serán exigibles a partir de los 60 días hábiles posteriores a su publicación","","","",""],"exDet":"Obligatoria \nA partir del 04/01/2027\n\nLas modificaciones serán exigibles a partir de los 60 días hábiles posteriores a su publicación"},{"id":"mx26n-04","sec":"2.8","after":"","f":["Cambio Climático","Generación de emisiones","CONGRESO DE LA REPÚBLICA","Cambio Climático","Ley que promueve y regula el uso de la bicicleta como medio de transporte sostenible\nLey 30936","7","Artículo 7.- Implementación progresiva de estacionamientos para bicicletas\n7.1. Las entidades (...) privadas, en un plazo no mayor de tres años contados a partir de la publicación de la presente ley, independientemente de su reglamentación, adecúan sus espacios para estacionamientos de bicicletas, en una proporción del cinco por ciento del área que destinan a los vehículos automotores.\n7.2. En el caso de las edificaciones ya construidas, el plazo de adecuación de las mismas para que se cumpla con lo previsto en el numeral 7.1 es de un año contado a partir de la publicación de la presente ley en el diario oficial El Peruano.","Estacionamientos de Vehículos","1 año contados a partir del 29.04.2019","N.A.","Obligatoria","","","",""],"exDet":""},{"id":"mx26n-05","sec":"2.8","after":"leyquepromueveyregulaelusodelabicicletacomomediodetransportesostenibleley30936|7|articulo7implementacionprogresivadeestac","f":["Cambio Climático","Generación de emisiones","CONGRESO DE LA REPÚBLICA","Promoción del Uso de la bicicleta","Ley que promueve y regula el uso de la bicicleta como medio de transporte sostenible\nLey 30936","9","Artículo 9.- Medidas de promoción del uso de la bicicleta por los centros laborales\n9.1. Los empleadores privados y públicos pueden incentivar en sus trabajadores el uso de la bicicleta como medio de transporte para llegar a su centro laboral a través de medidas tales como flexibilización de la hora de ingreso, días u horas libres, facilitación de duchas al interior del centro de trabajo, entre otros.","Estacionamientos de Vehículos","Oportuno","N.A.","Referencial","","","",""],"exDet":""},{"id":"mx26n-06","sec":"2.8","after":"leyquepromueveyregulaelusodelabicicletacomomediodetransportesostenibleley30936|9|articulo9medidasdepromociondelusodelabic","f":["Cambio Climático","Generación de emisiones","Ministerio de Transporte Y Comunicaciones","Decreto Supremo 012-2020-MTC","Decreto Supremo que aprueba el Reglamento de la Ley 30936 Ley que promueve y regula el uso de la bicicleta como medio de transporte sostenible modifica el Reglamento Nacional de Tránsito aprobado por Decreto Supremo 033-2001-MTC y el Reglamento Nacional de Gestión de Infraestructura Vial aprobado por Decreto Supremo 034-2008-MTC","21","Implementación progresiva de estacionamientos para bicicletas\n21.1. Los inmuebles de las entidades (...) privadas deben contar con estacionamientos de bicicletas en una proporción del 5% del área neta destinada a espacios de estacionamientos de vehículos. No se incluye en este porcentaje a las áreas de circulación y/o áreas comunes.\n21.2. Para calcular la cantidad de módulos de estacionamientos para bicicleta, se considera las medidas establecidas en el numeral 7 de la Norma Técnica CE.030 “Obras Especiales y Complementarias” del Reglamento Nacional de Edificaciones, aprobado por Decreto Supremo 011-2006-VIVIENDA, así como a las normas complementarias o modificatorias, de ser el caso. Las entidades públicas o privadas definen la ubicación y los elementos o tipos de anclajes para el estacionamiento de bicicletas resultantes, considerando la posibilidad física de las áreas y de su accesibilidad. Dicha ubicación, debe procurarse sea en el espacio más próximo al ingreso de la entidad o en su interior.\n21.4 En el caso de entidades  (...) privadas, cuyas edificaciones se encuentran construidas, el plazo para la implementación de estacionamientos para bicicletas se rige de acuerdo a lo establecido en el numeral 7.2 del artículo 7 de la Ley; para lo cual, dichas entidades deben realizar el trámite correspondiente ante la municipalidad respectiva de su jurisdicción, a fin de ejecutar las obras respectivas.\n21.7 Están exceptuadas de implementar estacionamientos para bicicletas, los inmuebles de las entidades públicas o privadas que cuenten con Conformidad de Obra y Declaratoria de Fábrica o de Edificación, en la que se haya determinado la no obligatoriedad de áreas destinadas a estacionamientos de vehículos.","Estacionamientos de Vehículos","Oportuno","N.A.","Obligatoria","","","",""],"exDet":""},{"id":"mx26n-07","sec":"2.8","after":"decretosupremoqueapruebaelreglamentodelaley30936leyquepromueveyregulaelusodelabi|21|implementacionprogresivadeestacionamient","f":["Cambio Climático","Generación de emisiones","Ministerio de Transporte Y Comunicaciones","Decreto Supremo 012-2020-MTC","Decreto Supremo que aprueba el Reglamento de la Ley 30936 Ley que promueve y regula el uso de la bicicleta como medio de transporte sostenible modifica el Reglamento Nacional de Tránsito aprobado por Decreto Supremo 033-2001-MTC y el Reglamento Nacional de Gestión de Infraestructura Vial aprobado por Decreto Supremo 034-2008-MTC","22","Artículo 22. Dimensionamiento de los estacionamientos de bicicletas\nEl dimensionamiento de los módulos de estacionamientos para bicicletas se sujeta a los lineamientos establecidos por el Ministerio de Vivienda, Construcción y Saneamiento en el numeral 7 de la Norma Técnica CE.030 “Obras Especiales y Complementarias” del Reglamento Nacional de Edificaciones, aprobado por Decreto Supremo 011-2006-VIVIENDA, así como a las normas complementarias o modificatorias, de ser el caso","Estacionamientos de Vehículos","Oportuno","N.A.","Obligatoria","","","",""],"exDet":""},{"id":"mx26n-08","sec":"2.8","after":"decretosupremoqueapruebaelreglamentodelaley30936leyquepromueveyregulaelusodelabi|22|articulo22dimensionamientodelosestaciona","f":["Cambio climático","Seguimiento de medidas climáticas","MINAM","Proyecto de lineamientos de monitoreo, evaluación y reporte de medidas de adaptación y mitigación","RM D000366-2026-MINAM\nFecha: 11/11/2026","Publicación del proyecto","Seguimiento de eventual aprobación; posible utilidad para gestión climática de la planta Arequipa. No crea obligación de implementar el proyecto.","No exigida; revisión de proyecto","Consulta 15 días calendario desde día siguiente","MINAM","Informativa – proyecto","","","",""],"exDet":"Informativa – proyecto"},{"id":"mx26n-09","sec":"2.8","after":"rmd0003662026minamfecha11112026|publicaciondelproyecto|seguimientodeeventualaprobacionposibleut","f":["Información ambiental","Gestión del conocimiento","MINAM","Formaliza Comunidad de Práctica del SINIA","RM D000374-2026-MINAM\nFecha: 13/11/2026","Pendiente cotejo","Referencia institucional para seguimiento de información ambiental; no se acredita obligación empresarial.","No exigida","No aplica","MINAM","Informativa","","","",""],"exDet":""},{"id":"mx26n-10","sec":"2.8","after":"rmd0003742026minamfecha13112026|pendientecotejo|referenciainstitucionalparaseguimientode","f":["Cambio climático","Inventario GEI","INACAL","Aprueba NTP en versión 2026","RD 000029-2026-INACAL/DN\nFecha: 26/11/2026","Arts. 1 y 2: NTP-ISO 14064-1:2020 (revisada 2026)","Cuantificación y reporte organizacional de GEI; revisar referencia metodológica de Huella de Carbono. Voluntaria salvo incorporación vinculante.","No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).","Voluntaria / según adopción","INACAL","Referencial","","","",""],"exDet":""},{"id":"mx26n-11","sec":"2.8","after":"rd0000292026inacaldnfecha26112026|arts1y2ntpiso1406412020revisada2026|cuantificacionyreporteorganizacionaldege","f":["Cambio climático","Proyectos GEI","INACAL","Aprueba NTP en versión 2026","RD 000029-2026-INACAL/DN\nFecha: 26/11/2026","Arts. 1 y 2: NTP-ISO 14064-2:2020 (revisada 2026)","Cuantificación y seguimiento de reducciones o remociones a nivel de proyecto. Voluntaria salvo incorporación vinculante.","No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).","Voluntaria / según adopción","INACAL","Referencial","","","",""],"exDet":""},{"id":"mx26n-12","sec":"2.8","after":"rd0000292026inacaldnfecha26112026|arts1y2ntpiso1406422020revisada2026|cuantificacionyseguimientodereduccioneso","f":["Cambio climático","Metodologías climáticas","INACAL","Aprueba NTP en versión 2026","RD 000029-2026-INACAL/DN\nFecha: 26/11/2026","Arts. 1 y 2: NTP-ISO 14080:2020 (revisada 2026)","Marco metodológico para acciones climáticas. Voluntaria salvo incorporación vinculante.","No exige evidencia específica al SGA; Revisión técnica; registros si se adopta (recomendación, no obligación).","Voluntaria / según adopción","INACAL","Referencial","","","",""],"exDet":""},{"id":"mx26n-13","sec":"3.4","after":"aprobarelplananualdeevaluacionyfiscalizacionambientalplanefa2025delgobiernoregio|todoeldocumento|aprobarelplananualdeevaluacionyfiscaliza","f":["Compromisos sectoriales Arequipa","Gestión territorial","Municipalidad Provincial de Arequipa","Plan de Acondicionamiento Territorial 2025–2045","OM 1396-2026-MPA\nEmisión: 26/03/2026; publicación legal pendiente","Arts. 1 y 2","Aprueba instrumento territorial de alcance provincial, incluido distrito Arequipa. Para ampliaciones o cambios de uso en Víctor Lira 155 verificar compatibilidad urbanística y zonificación vigente; el PAT no sustituye licencia ni IGA.","No exige evidencia ambiental específica; revisión interna recomendada.","Ante cambios de uso o proyectos","MPA","Referencial","","","",""],"exDet":""},{"id":"mx26n-14","sec":"3.4","after":"om13962026mpaemision26032026publicacionlegalpendiente|arts1y2|apruebainstrumentoterritorialdealcancepr","f":["Compromisos sectoriales Arequipa","Fiscalización ambiental","Gobierno Regional de Arequipa","PLANEFA 2026","RER 009-2026-GRA-GR\nPublicación portal: 15/01/2026","Acto de aprobación; numeral pendiente","Aprueba programación regional de fiscalización 2026; no transfiere al GRA la competencia sectorial de OEFA sobre fabricación de pegamentos. Verificar actividades regionales pertinentes.","No exige evidencia ambiental específica; revisión interna recomendada.","Anual para GRA","GRA","Informativo","","","",""],"exDet":""},{"id":"mx26n-15","sec":"3.4","after":"rer0092026gragrpublicacionportal15012026|actodeaprobacionnumeralpendiente|apruebaprogramacionregionaldefiscalizaci","f":["Compromisos sectoriales Arequipa","Gobernanza ambiental","Gobierno Regional de Arequipa","Implementación SRGA","Ordenanza Regional 542-AREQUIPA\nFecha: 26/12/2025","Arts. 1–3","Aprueba implementación y hoja de ruta regional; articula políticas públicas con sector privado. No exige a la planta un nuevo instrumento ni reporte por estos artículos.","No exige evidencia ambiental específica; revisión interna recomendada.","Sin plazo empresarial","GRA","Informativo","","","",""],"exDet":""},{"id":"mx26n-16","sec":"3.4","after":"ordenanzaregional542arequipafecha26122025|arts13|apruebaimplementacionyhojaderutaregional","f":["Compromisos sectoriales Arequipa","Gestión ambiental local","Municipalidad Provincial de Arequipa","Implementación SLGA","OM 1384-MPA\nEmisión: 03/09/2025; publicación local pendiente","Arts. 1–4","Aprueba sistema local y hoja de ruta. Reporte semestral a cargo de subgerencia municipal (art. 3), no de Saint-Gobain. Vigencia vinculada a publicación local (art. 4).","No exige evidencia ambiental específica; revisión interna recomendada.","Sin plazo empresarial","MPA","Informativo","","","",""],"exDet":""},{"id":"mx26n-17","sec":"3.4","after":"om1384mpaemision03092025publicacionlocalpendiente|arts14|apruebasistemalocalyhojaderutareportesem","f":["Compromisos sectoriales Arequipa","Gobernanza climática","Gobierno Regional de Arequipa","Creación del COREMUCC","Ordenanza Regional 563-AREQUIPA\nFecha: 14/10/2026","Art. primero","Crea espacio consultivo y participativo para políticas climáticas regionales. La planta de Parque Industrial no adquiere obligación de integrar el comité ni reportar por esta disposición.","No exige evidencia ambiental específica; revisión interna recomendada.","Sin plazo empresarial","GRA","Informativo","","","",""],"exDet":""},{"id":"mx26n-18","sec":"3.4","after":"ordenanzaregional563arequipafecha14102026|artprimero|creaespacioconsultivoyparticipativoparap","f":["Compromisos sectoriales Arequipa","Conservación y biodiversidad","Gobierno Regional de Arequipa","Interés regional de postulación del Geoparque Colca y Volcanes de Andagua como OMEC","Ordenanza Regional 565-AREQUIPA\nFecha: 19/11/2026","Objeto de la ordenanza; numeración pendiente de cotejo","Declaración de interés regional de postulación; no equivale a una restricción nueva de uso del suelo del Parque Industrial de Arequipa. No se identifica obligación directa para la planta.","No exige evidencia ambiental específica; revisión interna recomendada.","Sin plazo empresarial","GRA","Informativo","","","",""],"exDet":""}],"rm349":["ECONOMÍA CIRCULAR","Uso de materias primas y residuos","PRODUCE","Manual de orientación para transición circular","RM 00349-2026-PRODUCE\nFecha: 09/10/2026","Arts. 1, 2 y 3","Art. 2 establece aplicación facultativa. Arequipa puede utilizar el manual para reducir pérdidas de materias primas en dosificación, recuperar material técnicamente apto y optimizar envases; no impone metas ni reportes. Art. 3 permite instrumentos complementarios.","No exige evidencia ambiental específica; revisión interna recomendada.","Voluntaria","PRODUCE / DGAAMI","Referencial",""],"det":[["resoluciondeconsejodirectivon000192025oefacdapruebaelnuevoreglamentodesupervisio|art183|facultaddepresentardocumentacionpertinen","Derecho procedimental"],["resolucionministerialn1342026produceterminosdereferenciadelplandegestiondepasivo|art1|apruebalosterminosdereferenciaparalaelab","Obligatoria Condicionada"],["apruebaneldecretosupremon0182025minamprotocolonacionalparaelmonitoreodelacalidad|todoeldocumento|eldecretotienecomofinalidadunificarlospr","Referencia"],["apruebanelprotocolonacionaldesistemasdemonitoreocontinuodeemisionescemsresolucio|todoeltexto|elprotocolonacionaldesistemasdemonitoreo","Referencial/ Obligatoria"],["leydeprevencionycontroldelacontaminacionluminicaley31316|15|articulo15obligacionesdelostitularesdeac","Obligatoria / Referencial"],["apruebanestandaresdecalidadambientalecaparasuelodecretosupremo0112017minam|3|desuperarselosecaparasueloenaquellospara","Solo si se supera el ECA suelos"],["apruebancriteriosparalagestiondesitioscontaminadosdecretosupremo0122017minam|6|61bmuestreodeidentificacionenestaetapase","Si se presentan indicios de contaminación"],["apruebanreglamentodeldecretolegislativo1278decretolegislativoqueapruebalaleydege|60|encasosucedaunaccidenteduranteeltranspor","Obligatoria solo en caso ocurra"],["apruebanreglamentodeldecretolegislativo1278decretolegislativoqueapruebalaleydege|126|elminamdeoficiooapedidodeparteevalualapr","Obligatoria cuando ocurra"],["leyqueregulaeltransporteterrestredematerialesyresiduospeligrososley28256|art81|elarticulo421delds0572004pcmsenalaquecua","Obligatoria para empresa generadora y empresa transportista."],["reglamentoparalacomercializaciondegaslicuadodepetroleodecretosupremon0194em|art8|articulomodificadoporelarticulo1deldecre","Obligatorio para planta Saint Gobain Huachipa"],["decretosupremon0342014em|lart3numeral35|laempresaenvasadoraodistribuidoragranelq","Obligatorio para planta Saint Gobain Huachipa"],["modificannormasdecomercializacionyseguridaddegaslicuadodepetroleodecretosupremon|terceradisposicioncomplementaria|plazodeadecuacionparalaentregadeloscerti","Obligatorio para planta Saint Gobain Huachipa"],["apruebanrequisitosyplazosdeadecuacionalprocedimientoparalaobtenciondelcertificad|art1|establecerlosrequisitosyplazosaqueserefi","Obligatorio para planta Saint Gobain Huachipa"],["apruebanrequisitosyplazosdeadecuacionalprocedimientoparalaobtenciondelcertificad|art4|plazosparalaemisiondeloscertificadosdeco","Obligatorio para planta Saint Gobain Huachipa"],["apruebanrequisitosyplazosdeadecuacionalprocedimientoparalaobtenciondelcertificad|art5|articulo5accionesdefiscalizacion51silaem","Obligatorio para planta Saint Gobain Huachipa"],["dsn0052026minamfecha08042026|art6|clasificarpeligrosfisicosparalasaludyela","Obligatoria condicionada"],["dsn0052026minamfecha08042026|art7|aseguraretiquetadoconformealsgasegunelro","Obligatoria condicionada"],["dsn0052026minamfecha08042026|art8|gestionarfdssegunlasresponsabilidadesapl","Obligatoria condicionada"],["dsn0052026minamfecha08042026|art9|identificarproductossujetosadisposicione","Obligatoria condicionada"],["dsn0052026minamfecha08042026|art10y11|notificaralminamcuandosereunanlascondici","Obligatoria condicionada"],["dsn0052026minamfecha08042026|art22|reportarinformaciondesustanciascomprendi","Obligatoria condicionada"],["dsn0052026minamfecha08042026|art30y31|cumplirrequisitosdenotificacioncuandosef","Obligatoria condicionada"],["dsn0052026minamfecha08042026|art361|incorporarmedidasespecificasdegestionder","Obligatoria condicionada"],["dsn0052026minamfecha08042026|art362|incorporarmedidasespecificasdegestionder","Obligatoria condicionada"],["dsn0052026minamfecha08042026|segundadct|gestionarlaimplementacionprogresivadelos","Obligatoria con exigibilidad progresiva"],["ordenanzan1692012gra|art1|declarardeinteresregionalynecesidadpubli","Referencial para la Planta de Saint Gobain Arequipa"],["ordenanzaregionalqueapruebalasherramientasdegestionambientalparalasupervisionyfi|art1|aprobarelreglamentodelprocedimientoadmin","Obligatorio para la Planta de Saint Gobain Arequipa"],["ordenanzaregionalqueapruebalasherramientasdegestionambientalparalasupervisionyfi|art1|aprobarelreglamentodelaatenciondedenunci","Obligatorio para la Planta de Saint Gobain Arequipa"],["ordenanzaregionalqueapruebalamatrizdeprioridadesdelapoliticaambientalyclimaticar|art1|aprobarlamatrizdeprioridadesdelapolitica","Referencial para la Planta de Saint Gobain Arequipa"],["ordenanzaregionalqueapruebayreconoceelacuerdodegobernabilidadygobernanzadelaregi|art1|aprobaryreconocerelacuerdodegobernabilid","Referencial para la Planta de Saint Gobain Arequipa"],["aprobarelplananualdeevaluacionyfiscalizacionambientalplanefa2025delgobiernoregio|todoeldocumento|aprobarelplananualdeevaluacionyfiscaliza","Referencial para la Planta de Saint Gobain Arequipa"],["sistemadegestionambientaliso140012015|todalanorma|elpropositodeestanormainternacionalespro","Voluntario"],["apruebanmodificacionestecnicassobresistemasdegestiondelacalidadsistemasdegestion|artunico|aprobarlassiguientesmodificacionestecnic","Voluntario"],["aprobaciondelantpiso140012026resoluciondirectoraln0072026inacaldn|todalanorma|iso14001eslanormareconocidainternacional","Voluntario"],["resolucionn0012026ef30|art1yart2|elconsejonormativodecontabilidademitelas","Obligatorio de corresponder"],["ntp7211062025economiacirculardirectricesparalaimplementaciondeunaeconomiacircula|documentotecniconumeralespendientes|orientalaimplementacionyevaluaciondeldes","Voluntaria / referencial"],["ntp2221052025ecoeficienciaparquesecoindustrialesrequisitosdesostenibilidad1edici|documentotecniconumeralespendientes|establececriteriosparaidentificarparques","Voluntaria / referencial"],["aprobaciondelantpiso590402026resoluciondirectoraln0012026inacaldneconomiacircula|documentotecniconumeralespendientes|establecemetodologiadeintercambiodedatos","Voluntaria / referencial"],["resolucionministerialn1322026pcmacuerdosdeproduccionmaslimpiaaplfecha16052026|todalanorma|regulaelciclodelosapldesdeexpresiondeint","Voluntaria; compromisos condicionados"],["laresolucionministerialn2532026ef10publicadael3dejuniode2026conformalamesaejecut|disposicionesdeconformacionyfuncionamien|conformainstanciatemporaldecoordinacioni","Informativa / referencial"],["laresoluciondirectoraln03982026producedgaamiapruebaladirectivadeorganosobreecono|art1directiva0012026producedvmypeidgaami|apruebadirectivainstitucionalparaelabora","Informativa / referencial"]],"upd":[{"id":"mx26n-u01","fecha":"2026-10-14","periodo":"Hasta octubre del 2026","tipo":"Nueva normativa","sec":"3.4","full":["Compromisos Arequipa","Gobernanza climática","Gobierno Regional de Arequipa","Creación del COREMUCC","Ordenanza Regional 563-AREQUIPA\nFecha: 14/10/2026","Art. primero","Crea espacio consultivo y participativo para políticas climáticas regionales. La planta de Parque Industrial no adquiere obligación de integrar el comité ni reportar por esta disposición.","No exige evidencia ambiental específica; revisión interna recomendada.","Sin plazo empresarial","GRA","Informativo"]},{"id":"mx26n-u02","fecha":"2026-03-26","periodo":"A marzo 2026","tipo":"Nueva normativa","sec":"3.4","norma":"Plan de Acondicionamiento Territorial 2025–2045 - OM 1396-2026-MPA\nMunicipalidad Provincial de Arequipa\nEmisión: 26/03/2026; publicación legal pendiente","art":"Arts. 1 y 2","obs":"Aprueba instrumento territorial de alcance provincial, incluido distrito Arequipa. Para ampliaciones o cambios de uso en Víctor Lira 155 verificar compatibilidad urbanística y zonificación vigente; el PAT no sustituye licencia ni IGA.","exig":"Referencial"},{"id":"mx26n-u03","fecha":"2026-01-15","periodo":"A enero 2026","tipo":"Nueva normativa","sec":"3.4","norma":"PLANEFA 2026 - Gobierno Regional de Arequipa - RER 009-2026-GRA-GR\nPublicación portal: 15/01/2026","art":"Toda la norma","obs":"Fiscalización ambiental\nAprueba programación regional de fiscalización 2026; no transfiere al GRA la competencia sectorial de OEFA sobre fabricación de pegamentos. No exige evidencia ambiental específica; revisión interna recomendada.","exig":"Informativa"},{"id":"mx26n-u04","fecha":"2025-09-03","periodo":"A octubre 2025","tipo":"Nueva normativa","sec":"3.4","norma":"Municipalidad Provincial de Arequipa - OM 1384-MPA - Implementación SLGA\nEmisión: 03/09/2025; publicación local pendiente","art":"Arts. 1–4","obs":"Informativo\nNo exige evidencia ambiental específica; revisión interna recomendada.","exig":"Informativa"}],"org":{"CONGRESO":"CONGRESO DE LA REPÚBLICA","Congreso":"CONGRESO DE LA REPÚBLICA","Congreso d la República":"CONGRESO DE LA REPÚBLICA","Ministerio del Ambiente":"MINAM"},"link":{"cc26-01":"mx26n-01","cc26-02":"mx26n-02","cc26-09":"mx26n-03","cc26-11":"mx26n-08","cc26-12":"mx26n-09","cc26-13":"mx26n-10","cc26-14":"mx26n-11","cc26-15":"mx26n-12","cc26-16":"mx26n-18","mx26n-u01":"mx26n-17","mx26n-u02":"mx26n-13","mx26n-u03":"mx26n-14","mx26n-u04":"mx26n-16"}};
+const EXBASE=new Set(['obligatoria','obligatorio','referencial','informativa','informativo','']);
+const exDetail=raw=>EXBASE.has(nz(raw))?'':String(raw||'').trim();
+const ROWKEYS=['tema','aspecto','organo','sumilla','norma','articulo','interp','evid','period','autor','exig','resp','eval','fecha','obs'];
+const rowKey=(m,f)=>{const g=k=>{const j=CI(m,k);return j>=0?String(f[j]||''):''};return nz(g('norma')).slice(0,80)+'|'+nz(g('articulo')).slice(0,40)+'|'+nz(g('interp')).slice(0,40)};
+function fByKeys(m,src){
+  const f=Array(m.cols.length).fill('');
+  ROWKEYS.forEach((k,x)=>{const j=CI(m,k);if(j>=0&&src[x]!=null)f[j]=String(src[x]).trim()});
+  const ex=CI(m,'exig'),ev=CI(m,'eval');
+  if(ex>=0){f[ex]=normExig(f[ex]);if(ev>=0)f[ev]=normEval(f[ev],f[ex])}
+  return f;
+}
+const hasFlag=(c,f)=>(c.seedAdds||[]).includes(f)||c.mx.some(m=>(m.seedAdds||[]).includes(f));
+const setFlag=(c,f)=>{c.seedAdds=c.seedAdds||[];if(!c.seedAdds.includes(f))c.seedAdds.push(f)};
+const sgClient=w=>w.cl.find(x=>x.id==='saintgobain')||w.cl[0];
+const sgMatrix=c=>c.mx.find(m=>m.id==='ambiente_aqp'||m.key==='ambiente_aqp');
+
+// Limpieza de textos antiguos (idempotente): «Estado»→«Evaluación», «Control de Cambios»→«Control de Actualizaciones»,
+// y Observaciones sin textos automáticos (las llena el cliente).
+const OLD_CC_OBS={"cc26-03": "Proyecto normativo en consulta (Informativa – proyecto).", "cc26-09": "Las modificaciones serán exigibles a partir de los 60 días hábiles posteriores a su publicación.", "cc26-11": "Proyecto normativo en consulta (Informativa – proyecto)."}; // notas de exigencia que se habían cargado en Observaciones
+function cleanupUI(c){
+  let ch=false;
+  const AUTO=/Ctrl\. (Cambios|Actualizaciones)|Registrado en Control de/;
+  c.mx.forEach(m=>{
+    m.cols.forEach(col=>{if(col.k==='eval'&&nz(col.label)==='estado'){col.label='EVALUACIÓN';ch=true}});
+    (m.guide||[]).forEach(g=>g.forEach((v,k)=>{const nv=String(v).replace(/Control de Cambios/g,'Control de Actualizaciones').replace(/^ESTADO \(OBLIGATORIAS\)$/,'EVALUACIÓN (OBLIGATORIAS)');if(nv!==v){g[k]=nv;ch=true}}));
+    const oj=CI(m,'obs');if(oj<0)return;
+    m.rows.forEach(r=>{if(r.t==='r'&&AUTO.test(String(r.f[oj]||''))){r.f[oj]=cleanObs(r.f[oj]);ch=true}});
+    m.upd.forEach(u=>{if(Array.isArray(u.f)&&AUTO.test(String(u.f[oj]||''))){u.f[oj]=cleanObs(u.f[oj]);ch=true}
+      if(Array.isArray(u.f)&&OLD_CC_OBS[u.id]&&String(u.f[oj]||'').trim()===OLD_CC_OBS[u.id]){u.f[oj]='';ch=true}});
+  });
+  return ch;
+}
+
+function applyMxNov2026(m){
+  const D=NEW_MX;
+  // 1) Nuevo subtema 2.8 Cambio Climático (al final del bloque 2.7)
+  if(secIdx(m,'2.8')<0){
+    const i27=secIdx(m,'2.7'),i3=secIdx(m,'3');
+    const at=i27>=0?blockEnd(m,i27):(i3>=0?i3:m.rows.length);
+    m.rows.splice(at,0,{t:'s',id:D.sec.id,i:D.sec.i,n:D.sec.n,d:D.sec.d});
+  }
+  // 2) Requisitos nuevos en su posición del Excel
+  const ids=new Set(m.rows.map(r=>r.id)),last={};
+  D.rows.forEach(x=>{
+    if(ids.has(x.id))return;
+    const f=fByKeys(m,x.f),k=rowKey(m,f);
+    if(x.sec!=='2.8'&&m.rows.some(r=>r.t==='r'&&rowKey(m,r.f)===k))return;
+    const si=secIdx(m,x.sec);if(si<0)return;
+    let at;
+    if(last[x.sec]&&m.rows.includes(last[x.sec]))at=m.rows.indexOf(last[x.sec])+1;
+    else{
+      const e=ownEnd(m,si);let p=-1;
+      if(x.after)for(let q=si+1;q<e;q++)if(m.rows[q].t==='r'&&rowKey(m,m.rows[q].f)===x.after)p=q;
+      at=p>=0?p+1:e;
+    }
+    const nr={t:'r',id:x.id,corr:'',sec:x.sec,f,plan:[]};if(x.exDet)nr.exDet=x.exDet;
+    m.rows.splice(at,0,nr);last[x.sec]=nr;
+  });
+  // 3) RM 00349-2026-PRODUCE (5-11): textos actualizados del Excel
+  const nj=CI(m,'norma'),r349=m.rows.find(r=>r.t==='r'&&nj>=0&&nz(r.f[nj]).includes('003492026produce'));
+  if(r349){
+    ['tema','aspecto','organo','sumilla','norma','articulo','interp','evid','period','autor'].forEach(k=>{const j=CI(m,k),v=D.rm349[ROWKEYS.indexOf(k)];if(j>=0&&v)r349.f[j]=v});
+    const ej=CI(m,'exig');if(ej>=0&&D.rm349[10]){r349.f[ej]=normExig(D.rm349[10]);const ev=CI(m,'eval');if(ev>=0)r349.f[ev]=normEval(r349.f[ev],r349.f[ej])}
+  }
+  // 4) Texto original de exigencia (p. ej. «Obligatoria condicionada»), sin perder el valor normalizado
+  const ej=CI(m,'exig');
+  D.det.forEach(([k,d])=>{const r=m.rows.find(r=>r.t==='r'&&r.sec!=='2.8'&&!r.exDet&&rowKey(m,r.f)===k);if(r&&ej>=0&&normExig(d)===normExig(r.f[ej]))r.exDet=d});
+  // 5) Órgano emisor estandarizado como en el Excel
+  const oj=CI(m,'organo');
+  if(oj>=0)m.rows.forEach(r=>{if(r.t==='r'){const v=String(r.f[oj]||'').trim();if(D.org[v])r.f[oj]=D.org[v]}});
+  rebuildCorrelatives(m);
+  // 6) Registros que faltaban en el Control de Actualizaciones (oct-2026 y hallazgos locales)
+  D.upd.forEach(x=>{
+    if(m.upd.some(u=>u.id===x.id))return;
+    let u;
+    if(x.full){
+      const f=fByKeys(m,x.full.concat(['','','','']));
+      u={id:x.id,corr:'',sec:x.sec,periodo:x.periodo,fecha:x.fecha,tipoCambio:x.tipo,norma:x.full[4],articulo:x.full[5],exigencia:normExig(x.full[10]),estado:'',obs:x.full[6],f,inf:[]};
+      const ev=CI(m,'eval');if(ev>=0&&normExig(x.full[10])!=='Obligatoria')f[ev]='NO APLICA';
+    }else u={id:x.id,corr:'',sec:x.sec,periodo:x.periodo,fecha:x.fecha,tipoCambio:x.tipo,norma:x.norma,articulo:x.art,exigencia:x.exig,estado:'',obs:x.obs,f:[],inf:[]};
+    completeUpd(m,u,x.sec);
+    let p=m.upd.findIndex(z=>String(z.fecha||'')<u.fecha);if(p<0)p=m.upd.length;
+    m.upd.splice(p,0,u);
+  });
+  // 7) Vincular los registros del Control de Actualizaciones con sus nuevos correlativos
+  Object.entries(D.link).forEach(([uk,rid])=>{
+    const u=m.upd.find(z=>z.id===uk),r=m.rows.find(z=>z.id===rid);
+    if(u&&r&&!(u.corr&&m.rows.some(z=>z.t==='r'&&nz(z.corr)===nz(u.corr)))){u.corr=r.corr;u.sec=r.sec}
+  });
+  // 8) Fecha de última actualización de la matriz
+  const ua=String(fieldV(m,'Última actualización')||'');
+  if(!ua||(ISO_RE.test(ua)&&ua<'2026-11-30'))setF(m,'Última actualización','2026-11-30');
+}
+
 function applySeedAdds(w){
-  const c=w.cl.find(x=>x.id==='saintgobain')||w.cl[0];
-  if(!c||!c.mx[0])return false;
-  const m=c.mx[0];m.seedAdds=m.seedAdds||[];
-  if(m.seedAdds.includes('cc-nov-2026'))return false;
-  m.seedAdds.push('cc-nov-2026');
-  for(let k=NEW_CC.length-1;k>=0;k--)if(!m.upd.some(u=>u.id===NEW_CC[k].id))m.upd.unshift(makeCC(m,NEW_CC[k]));
-  return true;
+  let ch=false;
+  w.cl.forEach(c=>{if(cleanupUI(c))ch=true});
+  const c=sgClient(w);
+  if(!c||!c.mx.length)return ch;
+  if(!hasFlag(c,'cc-nov-2026')){
+    const m=sgMatrix(c)||c.mx[0];
+    setFlag(c,'cc-nov-2026');
+    for(let k=NEW_CC.length-1;k>=0;k--)if(!m.upd.some(u=>u.id===NEW_CC[k].id))m.upd.unshift(makeCC(m,NEW_CC[k]));
+    ch=true;
+  }
+  if(!hasFlag(c,'mx-nov-2026')){
+    setFlag(c,'mx-nov-2026');
+    const m=sgMatrix(c);
+    if(m)applyMxNov2026(m);
+    ch=true;
+  }
+  return ch;
 }
 
 
 // ---- REPORTE MENSUAL AUTOMÁTICO CON KPIs HASTA LA FECHA
+let repPer='';
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function renderReporte(){
   const m=rMx();
+  m.upd.forEach(u=>completeUpd(m,u));
+  const curPm=today().slice(0,7);
+  if(!repPer)repPer=[...new Set(m.upd.map(u=>u.pm).filter(p=>p&&p<=curPm))].sort().pop()||curPm;
+  const [ry,rmo]=repPer.split('-').map(Number),perTxt=`${cap(MESN[rmo])} ${ry}`;
+  const perUpd=m.upd.filter(u=>u.pm===repPer).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
   const st=stats(m,repCutoff);
   const obligConPlan=m.rows.filter(r=>r.t==='r'&&r.f[10]==='Obligatoria'&&(r.plan&&r.plan.length>0));
   const avgPlanAll=obligConPlan.length?Math.round(obligConPlan.reduce((a,r)=>a+planProgress(r),0)/obligConPlan.length):0;
@@ -1389,13 +1562,14 @@ function renderReporte(){
       <div style="display:flex;align-items:center;gap:12px">
         <img src="${exportLogo()}" style="height:48px;object-fit:contain" alt="Logo Cliente">
         <div>
-          <div class="ti">REPORTE MENSUAL AUTOMÁTICO DE CUMPLIMIENTO LEGAL</div>
+          <div class="ti">REPORTE MENSUAL DE CUMPLIMIENTO LEGAL</div>
+          <div class="rep-per">Periodo: ${esc(perTxt)}</div>
           <div class="mu">Cliente: <b>${esc(cl.name)}</b> · Matriz: <b>${esc(m.nombre)}</b> · Sede: <b>${esc(sedeOf(m)||'No especificada')}</b> · Consultora: <b>${esc(W.brand.name)}</b></div>
         </div>
       </div>
       <div class="no-print" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
         <label style="font-size:12px">Matriz: <select id="rmx">${mxOpts(m.id)}</select></label>
-        <label style="font-size:12px">Corte al: <input type="date" id="rcut" value="${esc(repCutoff)}"></label>
+        <label style="font-size:12px;display:flex;gap:4px;align-items:center">Periodo: ${selMes(rmo,'id="rpm"')}${selAnio(ry,'id="rpy"')}</label>
         <button class="pri" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
         <button class="pri" data-a="exprep_xlsx">⬇ Exportar Reporte Excel</button>
         <button data-t="${m.id}">← Matriz</button>
@@ -1427,10 +1601,10 @@ function renderReporte(){
 
     <div class="kpi-grid" style="grid-template-columns:1fr 1.4fr">
       <div class="kbox">
-        <h4>Resumen Ejecutivo de Estado (Obligatorias)</h4>
+        <h4>Resumen Ejecutivo de Evaluación (Obligatorias)</h4>
         <div class="donut-wrap">${donutSVG(st,cl.color)}</div>
         <table class="st-tbl" style="margin-top:8px">
-          <thead><tr><th>Clasificación / Estado</th><th>Cant.</th><th>%</th></tr></thead>
+          <thead><tr><th>Clasificación / Evaluación</th><th>Cant.</th><th>%</th></tr></thead>
           <tbody>
             <tr><td>Obligatorias · CUMPLE</td><td><b>${st.obligCumple}</b></td><td>${st.obligTotal?(st.obligCumple/st.obligTotal*100).toFixed(1):'0.0'}%</td></tr>
             <tr><td>Obligatorias · EN PROCESO</td><td><b>${st.obligProc}</b></td><td>${st.obligTotal?(st.obligProc/st.obligTotal*100).toFixed(1):'0.0'}%</td></tr>
@@ -1444,7 +1618,7 @@ function renderReporte(){
 
       <div class="kbox">
         <h4>Cumplimiento Gráfico y Porcentual por Tema Principal (Índice)</h4>
-        ${MAIN_TOPICS.map(t=>{
+        ${mainTopics(m).map(t=>{
           const b=st.byTopic[t.id]||{obligTotal:0,c:0,p:0,nc:0,sin:0,pct:0};
           const tot=b.obligTotal||1;
           return `<div style="margin-bottom:12px">
@@ -1463,7 +1637,7 @@ function renderReporte(){
     <div class="kbox" style="margin-top:12px">
       <h4>Seguimiento de Planes de Acción de Normas Obligatorias (${obligConPlan.length})</h4>
       ${obligConPlan.length?`<div class="pn"><table>
-        <thead><tr><th>Correlativo</th><th>Norma</th><th>Responsable</th><th>Estado</th><th>Acciones</th><th>% Avance Manual</th></tr></thead>
+        <thead><tr><th>Correlativo</th><th>Norma</th><th>Responsable</th><th>Evaluación</th><th>Acciones</th><th>% Avance Manual</th></tr></thead>
         <tbody>
           ${obligConPlan.map(r=>{
             const pct=planProgress(r);
@@ -1481,14 +1655,15 @@ function renderReporte(){
     </div>
 
     <div class="kbox" style="margin-top:12px">
-      <h4>Últimas Actualizaciones Normativas Registradas (Control de Cambios)</h4>
+      <h4>Actualizaciones Normativas del Periodo · ${esc(perTxt)} (${perUpd.length})</h4>
       <div class="pn"><table>
-        <thead><tr><th>Correlativo</th><th>Fecha</th><th>Periodo</th><th>Norma</th><th>Exigencia</th><th>Observación</th></tr></thead>
+        <thead><tr><th>Correlativo</th><th>Fecha de publicación</th><th>Tipo</th><th>Norma</th><th>Exigencia</th><th>Interpretación / Sustento</th></tr></thead>
         <tbody>
-          ${m.upd.slice(0,12).map(u=>`<tr>
+          ${perUpd.length?'':`<tr><td colspan="6" style="text-align:center;color:var(--mu);padding:12px">No hay actualizaciones registradas para ${esc(perTxt)}.</td></tr>`}
+          ${perUpd.map(u=>`<tr>
             <td><b>${esc(u.corr)}</b></td>
             <td>${esc(fmtES(u.fecha))}</td>
-            <td>${esc(u.periodo)}</td>
+            <td>${esc(u.tipoCambio)}</td>
             <td>${esc(u.norma)}</td>
             <td>${esc(u.exigencia)}</td>
             <td>${esc(u.obs)}</td>
@@ -1498,8 +1673,9 @@ function renderReporte(){
     </div>
   </div>`;
 
-  $('#rcut').onchange=e=>{repCutoff=e.target.value;renderReporte()};
-  $('#rmx').onchange=e=>{rMxId=e.target.value;renderReporte()};
+  const rp=()=>{repPer=`${$('#rpy').value}-${String($('#rpm').value).padStart(2,'0')}`;renderReporte()};
+  $('#rpm').onchange=rp;$('#rpy').onchange=rp;
+  $('#rmx').onchange=e=>{rMxId=e.target.value;repPer='';renderReporte()};
 }
 
 function resumen(){
@@ -1507,7 +1683,7 @@ function resumen(){
     <div class="hdr">
       <div>
         <h3 style="margin:0;color:var(--ac)">Resumen y Exportación Ejecutiva · ${esc(cl.name)}</h3>
-        <div class="mu">Los archivos exportados incluyen el logo de la empresa cliente (${esc(cl.name)}), fórmulas dinámicas, colores de exigencia/estado, planes de acción y control de cambios.</div>
+        <div class="mu">Los archivos exportados incluyen el logo de la empresa cliente (${esc(cl.name)}), fórmulas dinámicas, colores de exigencia/estado, planes de acción y control de actualizaciones.</div>
       </div>
       <img class="clg" src="${exportLogo()}" alt="Logo Cliente" data-a="chlogo">
     </div>
@@ -1527,7 +1703,7 @@ function resumen(){
               <td>${s.noAplica}</td>
               <td><b>${(s.pctObligTotal*100).toFixed(1)}%</b></td>
               <td>${(s.pctAllWithNA*100).toFixed(1)}%</td>
-              <td><button class="pri" data-a="expk" data-k="${m.id}">⬇ Exportar…</button></td>
+              <td style="white-space:nowrap"><button class="pri" data-a="expk" data-k="${m.id}">⬇ Exportar…</button> <button class="danger" data-a="delmx" data-k="${m.id}" title="Eliminar matriz">🗑</button></td>
             </tr>`;
           }).join('')}
         </tbody>
@@ -1540,9 +1716,18 @@ function resumen(){
 
 // ---- EXCEL-LIKE COLUMN FILTER POPUP
 function openColFilter(colIdx,anchorBtn){
-  const m=M(),pop=$('#xlpop');
+  const m=M();
   const vals=[...new Set(m.rows.filter(r=>r.t==='r').map(r=>getRowCellVal(m,r,colIdx)||'(Vacío)'))].sort((a,b)=>a.localeCompare(b,'es'));
-  const curSet=colFilters[colIdx]||new Set();
+  openFilterPop(vals,colFilters[colIdx],anchorBtn,set=>{if(set)colFilters[colIdx]=set;else delete colFilters[colIdx];page=0;render()});
+}
+function openUFilter(k,anchorBtn){
+  const m=cMx();
+  const vals=[...new Set(m.upd.map(u=>uval(m,u,k)||'(Vacío)'))].sort((a,b)=>a.localeCompare(b,'es'));
+  openFilterPop(vals,cFilt[k],anchorBtn,set=>{if(set)cFilt[k]=set;else delete cFilt[k];renderCambios()});
+}
+function openFilterPop(vals,cur,anchorBtn,apply){
+  const pop=$('#xlpop');
+  const curSet=cur||new Set();
   const rect=anchorBtn.getBoundingClientRect();
   pop.style.left=Math.min(window.innerWidth-285,Math.max(8,rect.left))+'px';
   pop.style.top=Math.min(window.innerHeight-340,rect.bottom+4)+'px';
@@ -1571,13 +1756,12 @@ function openColFilter(colIdx,anchorBtn){
   };
   $('#xl_all').onclick=()=>pop.querySelectorAll('.xl-list input').forEach(c=>c.checked=true);
   $('#xl_none').onclick=()=>pop.querySelectorAll('.xl-list input').forEach(c=>c.checked=false);
-  $('#xl_clr').onclick=()=>{delete colFilters[colIdx];pop.style.display='none';page=0;render()};
+  $('#xl_clr').onclick=()=>{pop.style.display='none';apply(null)};
   $('#xl_ok').onclick=()=>{
     const chks=[...pop.querySelectorAll('.xl-list input')];
     const sel=chks.filter(c=>c.checked).map(c=>c.value);
-    if(sel.length===chks.length||sel.length===0)delete colFilters[colIdx];
-    else colFilters[colIdx]=new Set(sel);
-    pop.style.display='none';page=0;render();
+    pop.style.display='none';
+    apply(sel.length===chks.length||sel.length===0?null:new Set(sel));
   };
 }
 
@@ -1615,8 +1799,9 @@ document.addEventListener('focusout',e=>{
   else if(d.h!==undefined)m.cols[+d.h].label=v;
   else if(d.corr!==undefined){m.rows[+d.r].corr=v.trim();m.rows[+d.r]._manualCorr=true}
   else if(d.s){
-    const r=m.rows[+d.r];r[d.s]=v;
-    if(d.s==='i'&&v){r.d=v.replace(/\.$/,'').split('.').length-1;rebuildCorrelatives(m)}
+    const r=m.rows[+d.r];
+    if(d.s==='i'){const nv=v.trim().replace(/\.$/,'');if(nv&&nv!==sidOf(r)){if(!renameSection(m,+d.r,nv)){t.textContent=r.i;return}render(true)}}
+    else r[d.s]=v;
   }
   else if(d.c!==undefined)m.rows[+d.r].f[+d.c]=v;
   else if(d.g!==undefined)m.guide[+d.r][+d.g]=v;
@@ -1631,6 +1816,7 @@ document.addEventListener('change',e=>{
   const r=m.rows[+d.r],c=m.cols[+d.c];
   r.f[+d.c]=t.value;
   if(c.type==='exig'||c.k==='exig'){
+    delete r.exDet;
     const evIdx=ECI(m);
     if(evIdx>=0){
       r.f[evIdx]=t.value==='Obligatoria'?(r.f[evIdx]==='NO APLICA'?'':r.f[evIdx]):'NO APLICA';
@@ -1654,7 +1840,7 @@ const newRow=src=>({
 
 document.addEventListener('click',async e=>{
   const cfBtn=e.target.closest('.flt-btn');
-  if(cfBtn){e.stopPropagation();return openColFilter(+cfBtn.dataset.cf,cfBtn)}
+  if(cfBtn){e.stopPropagation();return cfBtn.dataset.ucf!==undefined?openUFilter(cfBtn.dataset.ucf,cfBtn):openColFilter(+cfBtn.dataset.cf,cfBtn)}
 
   const topicEl=e.target.closest('[data-topic]');
   if(topicEl&&!e.target.closest('dialog')){
@@ -1664,7 +1850,7 @@ document.addEventListener('click',async e=>{
   }
 
   const secEl=e.target.closest('[data-sec]');
-  if(secEl&&!e.target.closest('dialog')){
+  if(secEl&&!e.target.closest('dialog')&&!e.target.closest('button')&&!e.target.closest('.dh')){
     const sid=secEl.dataset.sec;
     fSec=(fSec===sid?'':sid);
     fMainTopic='';page=0;return render();
@@ -1679,18 +1865,25 @@ document.addEventListener('click',async e=>{
   if(!b||b.closest('dialog')||b.closest('#xlpop'))return;
 
   if(b.dataset.fex!==undefined){fExig=b.dataset.fex;page=0;return render()}
-  if(b.dataset.t){tab=b.dataset.t;page=0;q='';fExig='';fEval='';fSec='';fMainTopic='';colFilters={};return render()}
+  if(b.dataset.t){tab=b.dataset.t;page=0;q='';fExig='';fEval='';fSec='';fMainTopic='';colFilters={};cQ='';cPer='';cEx='';cEv='';cFilt={};return render()}
 
   const a=b.dataset.a;if(!a)return;
   const m=actMx(),i=+b.dataset.r,R=m&&m.rows;
 
   if(a==='clrflt'){q='';fExig='';fEval='';fSec='';fMainTopic='';colFilters={};page=0;return render()}
+  if(a==='cclr'){cQ='';cPer='';cEx='';cEv='';cFilt={};return renderCambios()}
+  if(a==='idxedit'){idxEdit=!idxEdit;showIdx=true;return render(true)}
+  if(a==='delmx')return delMatrix(b.dataset.k);
+  if(a==='addsub')return addSectionDlg(m,i,'sub');
+  if(a==='edsec')return editSectionDlg(m,i);
+  if(a==='delsec')return delSectionDlg(m,i);
+  if(a==='renum'){if(confirm('Se renumerará todo el índice en el orden actual (1, 1.1, 1.2, 2…) y los correlativos de los requisitos se actualizarán. Los registros del Control de Actualizaciones siguen vinculados. ¿Continuar?')){renumberIndex(m,null);save();render(true);toast('Índice renumerado')}return}
   if(a==='togidx'){showIdx=!showIdx;return render(true)}
   if(a==='plan')return planDlg(m,i);
   if(a==='newupd')return updModal(m,null);
   if(a==='editupd')return updModal(m,i);
   if(a==='incmx')return incorporarCambio(m,i);
-  if(a==='delupd'){m.upd.splice(i,1);save();render();return toast('Registro eliminado de Control de Cambios')}
+  if(a==='delupd'){m.upd.splice(i,1);save();render();return toast('Registro eliminado de Control de Actualizaciones')}
   if(a==='exprep_xlsx')return runExport(m,'xlsx',{paper:'a3',cols:m.cols.map((_,j)=>j),u:true});
 
   if(a==='addm')return dlg(`<h3 style="margin:0">Nueva matriz legal</h3><label>Nombre<br><input name="n" style="width:100%" placeholder="Ej.: Seguridad y Salud (SST)"></label><label>Norma de referencia<br><input name="t" style="width:100%" placeholder="Ej.: ISO 45001"></label><label>Sede / ámbito de esta matriz<br><input name="s" style="width:100%" placeholder="Ej.: Planta Arequipa"></label>`,d=>{
@@ -1707,18 +1900,161 @@ document.addEventListener('click',async e=>{
   else if(a==='pp'){page=Math.max(0,page-1);render()}
   else if(a==='pn'){page++;render()}
   else if(a==='addr'){R.push(newRow());rebuildCorrelatives(m);page=1e6;save();render()}
-  else if(a==='adds'){R.push({t:'s',i:String(R.filter(r=>r.t==='s'&&r.d===0).length+1),n:'NUEVA SECCIÓN DEL ÍNDICE',d:0});rebuildCorrelatives(m);page=1e6;save();render()}
+  else if(a==='adds'){addSectionDlg(m,-1,'top')}
   else if(a==='ins'){R.splice(i+1,0,R[i].t==='r'?newRow(R[i].f):newRow());rebuildCorrelatives(m);save();render(true)}
-  else if(a==='dup'){const cp=clone(R[i]);cp._manualCorr=false;R.splice(i+1,0,cp);rebuildCorrelatives(m);save();render(true)}
+  else if(a==='dup'){const cp=clone(R[i]);cp._manualCorr=false;cp.corr='';delete cp.id;cp.plan=[];R.splice(i+1,0,cp);rebuildCorrelatives(m);save();render(true)}
   else if(a==='up'&&i>0){[R[i-1],R[i]]=[R[i],R[i-1]];rebuildCorrelatives(m);save();render(true)}
   else if(a==='dn'&&i<R.length-1){[R[i+1],R[i]]=[R[i],R[i+1]];rebuildCorrelatives(m);save();render(true)}
-  else if(a==='del'){const x=R.splice(i,1)[0],id=m.id;rebuildCorrelatives(m);lastDel={id,i,x};save();render(true);toast('Fila eliminada','Deshacer',()=>{const mm=cl.mx.find(z=>z.id===lastDel.id);mm.rows.splice(lastDel.i,0,lastDel.x);rebuildCorrelatives(mm);save();render(true)})}
+  else if(a==='del'){snapDel(m);const x=R.splice(i,1)[0];unlinkUpd(m,[x]);rebuildCorrelatives(m);save();render(true);toast(x.t==='s'?'Tema eliminado (sus requisitos pasan al tema anterior)':'Fila eliminada','Deshacer',undoDel)}
   else if(a==='gd')panel('Guía y notas de uso',['Concepto','Detalle'],m.guide,'g');
   else if(a==='cols')colsDlg(m);
   else if(a==='exp')expDlg(m);
   else if(a==='imp')$('#fx').click();
   else if(a==='paste')pasteDlg();
 });
+
+// ---- ÍNDICE EDITABLE: agregar subtemas, renombrar, renumerar, eliminar y arrastrar
+function snapDel(m){lastDel={id:m.id,rows:clone(m.rows),upd:clone(m.upd)}}
+function undoDel(){const mm=lastDel&&cl.mx.find(z=>z.id===lastDel.id);if(!mm)return;mm.rows=lastDel.rows;mm.upd=lastDel.upd;rebuildCorrelatives(mm);save();render(true)}
+function unlinkUpd(m,removed){
+  const ks=new Set(removed.filter(r=>r.t==='r'&&r.corr).map(r=>nz(r.corr)));
+  if(ks.size)m.upd.forEach(u=>{if(ks.has(nz(u.corr))){const r=removed.find(x=>nz(x.corr)===nz(u.corr));u.sec=r?r.sec:u.sec;u.corr=''}});
+}
+function nextChildId(m,parentId){
+  const pre=parentId?parentId+'.':'',d=parentId?depthOf(parentId)+1:0;let mx=0;
+  m.rows.forEach(r=>{const id=sidOf(r);if(r.t==='s'&&id&&depthOf(id)===d&&id.startsWith(pre)){const n=parseInt(id.slice(pre.length),10);if(n>mx)mx=n}});
+  return pre+(mx+1);
+}
+function renameSection(m,i,nv){
+  const r=m.rows[i],old=sidOf(r);nv=String(nv||'').trim().replace(/\.$/,'');
+  if(!nv||nv===old)return true;
+  if(m.rows.some((x,k)=>k!==i&&x.t==='s'&&sidOf(x)===nv)){toast(`Ya existe el tema ${nv} en el índice`);return false}
+  const end=blockEnd(m,i);
+  for(let k=i;k<end;k++){const x=m.rows[k];if(x.t!=='s')continue;const id=sidOf(x);if(id===old)x.i=nv;else if(id.startsWith(old+'.'))x.i=nv+id.slice(old.length)}
+  m.upd.forEach(u=>{const s2=String(u.sec||'');if(s2===old)u.sec=nv;else if(s2.startsWith(old+'.'))u.sec=nv+s2.slice(old.length)});
+  if(fSec===old)fSec=nv;if(fMainTopic===old)fMainTopic=nv;
+  rebuildCorrelatives(m);return true;
+}
+// scope: id del tema padre cuyos subtemas directos se renumeran (null = todo el índice)
+function renumberIndex(m,scope){
+  const map={},cnt={};
+  m.rows.forEach(r=>{
+    if(r.t!=='s'||!sidOf(r))return;
+    const old=sidOf(r),parts=old.split('.'),pOld=parts.slice(0,-1).join('.'),pNew=pOld?(map[pOld]!=null?map[pOld]:pOld):'';
+    let nid;
+    if(scope==null||pOld===scope){cnt[pNew]=(cnt[pNew]||0)+1;nid=(pNew?pNew+'.':'')+cnt[pNew]}
+    else nid=pNew!==pOld?pNew+old.slice(pOld.length):old;
+    map[old]=nid;r.i=nid;
+  });
+  m.upd.forEach(u=>{if(u.sec&&map[u.sec]!=null)u.sec=map[u.sec]});
+  fSec='';fMainTopic='';rebuildCorrelatives(m);
+}
+function secFormHtml(title,id,name,extra){
+  return `<h3 style="margin:0;color:var(--ac)">${title}</h3>
+    <div style="display:grid;grid-template-columns:120px 1fr;gap:8px">
+      <label>N.° índice<br><input name="sid" value="${esc(id)}" style="width:100%" placeholder="Ej.: 2.8"></label>
+      <label>Nombre del tema / subtema<br><input name="snm" value="${esc(name)}" style="width:100%"></label>
+    </div>${extra||''}`;
+}
+function addSectionDlg(m,i,mode){
+  const parent=mode==='sub'?sidOf(m.rows[i]):'';
+  const sug=nextChildId(m,parent);
+  dlg(secFormHtml(mode==='sub'?`Agregar subtema dentro de ${esc(parent)} · ${esc(m.rows[i].n)}`:'Agregar tema principal al índice',sug,mode==='sub'?'NUEVO SUBTEMA':'NUEVO TEMA',
+    `<div class="mu">${mode==='sub'?`Se agrega al final de ${esc(parent)}. Si necesitas otra posición, arrástralo luego desde el índice (⠿).`:'Se agrega al final del índice.'} Puedes cambiar el número sugerido.</div>`),d=>{
+    const id=d.querySelector('[name=sid]').value.trim().replace(/\.$/,''),nm=d.querySelector('[name=snm]').value.trim()||'NUEVO TEMA';
+    if(!id)return toast('Indica el número del índice');
+    if(m.rows.some(x=>x.t==='s'&&sidOf(x)===id))return toast(`Ya existe el tema ${id} en el índice`);
+    const at=mode==='sub'?blockEnd(m,i):m.rows.length;
+    m.rows.splice(at,0,{t:'s',i:id,n:nm,d:depthOf(id)});
+    rebuildCorrelatives(m);save();fSec='';fMainTopic='';render(true);
+    toast(`Tema ${id} agregado al índice`);
+  },'Agregar');
+}
+function editSectionDlg(m,i){
+  const r=m.rows[i];
+  dlg(secFormHtml('Editar tema del índice',sidOf(r),r.n,`<div class="mu">Si cambias el número, sus subtemas y correlativos se actualizan (p. ej. 2.6 → 2.7 convierte 2.6.1 en 2.7.1). El Control de Actualizaciones sigue vinculado.</div>`),d=>{
+    const id=d.querySelector('[name=sid]').value,nm=d.querySelector('[name=snm]').value.trim();
+    if(nm)r.n=nm;
+    if(renameSection(m,i,id)){save();render(true)}
+  },'Guardar');
+}
+function delSectionDlg(m,i){
+  const r=m.rows[i],id=sidOf(r),end=blockEnd(m,i),nReq=m.rows.slice(i,end).filter(x=>x.t==='r').length;
+  dlg(`<h3 style="margin:0;color:#b91c1c">Eliminar ${esc(id)} · ${esc(r.n)}</h3>
+    <label><input type="radio" name="md" value="hdr" checked> Eliminar solo el tema (sus requisitos pasan al tema anterior del índice)</label>
+    <label><input type="radio" name="md" value="all"> Eliminar el tema con sus subtemas y sus <b>${nReq}</b> requisitos</label>`,d=>{
+    snapDel(m);
+    const rm=d.querySelector('[name=md]:checked').value==='all'?m.rows.splice(i,end-i):m.rows.splice(i,1);
+    unlinkUpd(m,rm);rebuildCorrelatives(m);fSec='';fMainTopic='';save();render(true);
+    toast(`Tema ${id} eliminado`,'Deshacer',undoDel);
+  },'Eliminar');
+}
+// Mueve un requisito o un tema (con su bloque) respecto de un destino
+function moveItem(m,src,tgt,after,side){
+  const R=m.rows,S=R[src],T=R[tgt];if(!S||!T||src===tgt)return;
+  const a=src,b=S.t==='s'?blockEnd(m,src):src+1;
+  if(tgt>=a&&tgt<b)return toast('No puedes soltar un tema dentro de sí mismo');
+  let ins;
+  if(S.t==='s'){
+    if(T.t!=='s')return toast('Suelta el tema sobre otro tema (en el índice o en una fila de tema)');
+    ins=after?blockEnd(m,tgt):tgt;
+  }else{
+    if(T.t==='s')ins=side?ownEnd(m,tgt):(after?tgt+1:tgt);
+    else ins=after?tgt+1:tgt;
+  }
+  const blk=R.splice(a,b-a);
+  if(ins>a)ins-=(b-a);
+  R.splice(ins,0,...blk);
+  rebuildCorrelatives(m);save();render(true);
+  if(S.t==='s'){
+    const pid=sidOf(S).split('.').slice(0,-1).join('.');
+    toast(`Tema ${sidOf(S)} movido. ¿Renumerar ${pid?'los subtemas de '+pid:'los temas principales'} según el nuevo orden?`,'Renumerar',()=>{renumberIndex(m,pid);save();render(true)});
+  }else toast(`Requisito movido a ${S.sec} (correlativo ${S.corr})`);
+}
+const clrDrop=()=>document.querySelectorAll('.drop-before,.drop-after,.drop-into,.dragging').forEach(x=>x.classList.remove('drop-before','drop-after','drop-into','dragging'));
+document.addEventListener('dragstart',e=>{
+  const el=e.target.closest&&e.target.closest('[data-drag]');
+  if(!el||!['cambios','reporte','all'].every(t=>t!==tab))return;
+  const m=M();if(!m)return;
+  dragSrc={i:+el.dataset.drag,mx:m.id};
+  (el.closest('tr')||el).classList.add('dragging');
+  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(dragSrc.i));
+});
+document.addEventListener('dragover',e=>{
+  if(!dragSrc)return;
+  const t=e.target.closest&&e.target.closest('[data-drop]');if(!t)return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  const m=M(),S=m&&m.rows[dragSrc.i],T=m&&m.rows[+t.dataset.drop];if(!S||!T)return;
+  const rc=t.getBoundingClientRect(),after=(e.clientY-rc.top)>rc.height/2;
+  document.querySelectorAll('.drop-before,.drop-after,.drop-into').forEach(x=>{if(x!==t)x.classList.remove('drop-before','drop-after','drop-into')});
+  t.classList.remove('drop-before','drop-after','drop-into');
+  t.classList.add(S.t==='r'&&t.dataset.side?'drop-into':after?'drop-after':'drop-before');
+});
+document.addEventListener('drop',e=>{
+  if(!dragSrc)return;
+  const t=e.target.closest&&e.target.closest('[data-drop]');
+  const src=dragSrc;dragSrc=null;clrDrop();if(!t)return;
+  e.preventDefault();
+  const m=M();if(!m||m.id!==src.mx)return;
+  const rc=t.getBoundingClientRect(),after=(e.clientY-rc.top)>rc.height/2;
+  moveItem(m,src.i,+t.dataset.drop,after,!!t.dataset.side);
+});
+document.addEventListener('dragend',()=>{dragSrc=null;clrDrop()});
+
+// ---- ELIMINAR MATRIZ (con opción de deshacer)
+function delMatrix(id){
+  const m=cl.mx.find(x=>x.id===id);if(!m)return;
+  if(cl.mx.length<2)return toast('No se puede eliminar: el cliente debe tener al menos una matriz');
+  const n=m.rows.filter(r=>r.t==='r').length;
+  if(!confirm(`¿Eliminar la matriz «${m.nombre}»?\n\nSe eliminarán sus ${n} requisitos, planes de acción y ${m.upd.length} registros del Control de Actualizaciones, para todos los usuarios de la base compartida.`))return;
+  const k=cl.mx.indexOf(m);
+  lastDelMx={cid:cl.id,k,m:clone(m)};
+  cl.mx.splice(k,1);
+  if(tab===id)tab=cl.mx[0].id;
+  if(cMxId===id)cMxId='';if(rMxId===id)rMxId='';
+  save();render();
+  toast(`Matriz «${m.nombre}» eliminada`,'Deshacer',()=>{const c=W.cl.find(x=>x.id===lastDelMx.cid);if(!c)return;c.mx.splice(Math.min(lastDelMx.k,c.mx.length),0,lastDelMx.m);tab=lastDelMx.m.id;save();render()});
+}
 
 function panel(t,hs,arr,key){
   const w=hs.length,d=$('#dg');
@@ -1731,7 +2067,7 @@ function panel(t,hs,arr,key){
 }
 
 function colsDlg(m){
-  const d=$('#dg'),T=[['text','Texto'],['exig','Exigencia'],['eval','Estado'],['date','Fecha']];
+  const d=$('#dg'),T=[['text','Texto'],['exig','Exigencia'],['eval','Evaluación'],['date','Fecha']];
   const draw=()=>{
     d.innerHTML=`<form method="dialog"><h3 style="margin:0">Columnas de la matriz</h3><div class="mu">Todo es editable: cambia nombre, tipo, ancho u orden.</div><div style="max-height:50vh;overflow:auto">${m.cols.map((c,i)=>`<div class="cr"><input data-ci="${i}" data-cf="label" value="${esc(c.label)}"><select data-ci="${i}" data-cf="type">${T.map(o=>`<option value="${o[0]}" ${c.type===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><input type="number" min="6" max="80" data-ci="${i}" data-cf="w" value="${c.w}" style="width:64px"><button type="button" data-cm="${i}:-1">▲</button><button type="button" data-cm="${i}:1">▼</button><button type="button" data-cm="${i}:x">✕</button></div>`).join('')}</div><div class="bt"><button type="button" id="ca">＋ Agregar columna</button><button class="pri" value="ok">Listo</button></div></form>`;
     d.querySelectorAll('[data-cf]').forEach(x=>x.onchange=()=>{const c=m.cols[+x.dataset.ci];c[x.dataset.cf]=x.dataset.cf==='w'?Math.max(6,+x.value||20):x.value;save()});
@@ -1896,6 +2232,7 @@ function parseGrid(g,m,mk){
 
     // Detect section row (Saint-Gobain style: Norma empty, Index and/or Tema present)
     const normaVal=nc>=0?f[nc]:'';
+    if(['norma','normalegal','normas'].includes(nz(normaVal))||nz(idx)==='indice')continue; // encabezado repetido dentro de la hoja
     if(!normaVal&&(idx||(ne.length===1&&tc>=0&&f[tc]))){
       const sName=(tc>=0&&f[tc])?f[tc]:(ne[0]||idx);
       if(idx)curSec=idx;
@@ -1907,12 +2244,15 @@ function parseGrid(g,m,mk){
       if(f[tc])curTema=f[tc];
       else f[tc]=curTema;
     }
+    let exD='';
     if(exIdx>=0){
+      exD=exDetail(f[exIdx]);
       f[exIdx]=normExig(f[exIdx]);
       if(evIdx>=0)f[evIdx]=normEval(f[evIdx],f[exIdx]);
     }
     if(dc>=0)f[dc]=ndate(f[dc]);
     const rowObj={t:'r',corr:'',sec:curSec,f,plan:[]};
+    if(exD)rowObj.exDet=exD;
     rows.push(rowObj);
     excelRowMap[`F${r+1}`]=rowObj;
   }
@@ -1931,29 +2271,105 @@ function parseGrid(g,m,mk){
   return{rows,cols,nw,metaFound,excelRowMap};
 }
 
-function parseSaintGobainUpdatesSheet(ws,excelRowMap){
-  const g=sheetGrid(ws);
-  const out=[];
-  let curP='Actualizaciones';
+// Hoja de actualizaciones: admite el formato completo (ÍNDICE, TEMA… EXIGENCIA) y el antiguo (FECHA, NORMA, ARTÍCULO, OBSERVACIÓN, TIPO)
+function parseSaintGobainUpdatesSheet(ws,excelRowMap,m){
+  const g=sheetGrid(ws),out=[];
+  let per='',mode=null,map=null;
   for(let r=0;r<g.length;r++){
-    const rw=g[r];
-    const c0=rw[0]||'',c2=rw[2]||'',c5=rw[5]||'',c6=rw[6]||'',c7=rw[7]||'',c8=rw[8]||'';
-    if(/^principales actualizaciones/i.test(c0)){curP=c0;continue}
-    if(c0.toUpperCase()==='FECHA'||!c2)continue;
-    const linked=excelRowMap[c8.toUpperCase()];
-    out.push({
-      id:uid(),
-      corr:linked?linked.corr:c8,
-      periodo:curP,
-      fecha:c0,
-      tipoCambio:'Actualización normativa',
-      norma:c2,
-      articulo:c5,
-      exigencia:c7?normExig(c7):'',
-      estado:'',
-      obs:c6
-    });
+    const rw=g[r].map(x=>String(x==null?'':x).trim()),c0=rw[0]||'';
+    if(/^(principales actualizaciones|hallazgos|actualizaciones)/i.test(c0)){per=c0;mode=null;continue}
+    if(nz(c0)!=='fecha'&&(nz(c0)==='indice'||new Set(rw.filter(x=>x&&x.length<=45).map(matchKey).filter(Boolean)).size>=4)){
+      mode='full';map=rw.map(h=>['indice','item'].includes(nz(h))?'idx':matchKey(h));continue;
+    }
+    if(nz(c0)==='fecha'){
+      mode='old';
+      map=rw.map(h=>{const n=nz(h);if(n==='fecha')return 'fecha';if(n.startsWith('norma'))return 'norma';if(n.startsWith('articulo'))return 'art';if(n.startsWith('observacion')||n.startsWith('comentario'))return 'obs';if(n==='tipo'||n.startsWith('exigencia'))return 'tipo';return null});
+      continue;
+    }
+    if(!mode||!rw.some(Boolean))continue;
+    const v={};
+    map.forEach((k,j)=>{if(k&&rw[j])v[k]=v[k]?v[k]+'\n'+rw[j]:rw[j]});
+    if(!v.norma)continue;
+    if(mode==='full'){
+      const f=Array(m.cols.length).fill('');
+      Object.entries(v).forEach(([k,val])=>{const j=CI(m,k);if(j>=0)f[j]=val});
+      const fm=v.norma.match(/(?:Fecha|Emisi[oó]n|Publicaci[oó]n[^:\n]*):\s*(\d{1,2}\/\d{1,2}\/20\d\d)/i);
+      out.push({id:uid(),corr:'',sec:v.idx||'',periodo:per,fecha:fm?esDateISO(fm[1]):(esDateISO(per)||''),tipoCambio:'Nueva normativa',norma:v.norma,articulo:v.articulo||'',exigencia:v.exig?normExig(v.exig):'',estado:'',obs:v.interp||'',f,inf:[]});
+    }else{
+      const ref=String(rw[8]||'').toUpperCase();
+      out.push({id:uid(),corr:'',_ref:excelRowMap[ref]||null,periodo:per,fecha:v.fecha||'',tipoCambio:'Actualización normativa',norma:v.norma,articulo:v.art||'',exigencia:v.tipo?normExig(v.tipo):'',estado:'',obs:v.obs||''});
+    }
   }
+  return out;
+}
+
+// ¿El registro ya existe en el Control de Actualizaciones? (misma norma+artículo+fecha, o mismo código de norma y fecha)
+const normCode=t=>{const x=String(t||'').match(/\d{2,}[-‐‑]\d{4}(?:[-‐‑][A-Z\/]+)?/i);return x?nz(x[0]):''};
+function updExists(list,u){
+  const a=nz(u.articulo),c=normCode(u.norma);
+  return list.some(x=>{
+    if(c&&x.pm&&x.pm===u.pm&&normCode(x.norma)===c&&nz(x.articulo)===a)return true;
+    if(x.fecha!==u.fecha)return false;
+    if(nz(x.norma)===nz(u.norma)&&nz(x.articulo)===a)return true;
+    const xa=nz(x.articulo);
+    return c&&normCode(x.norma)===c&&(xa===a||xa==='todalanorma'||a==='todalanorma');
+  });
+}
+// Vincula registros del Control de Actualizaciones con la fila de la matriz (por norma + artículo)
+function linkUpdates(m,list,rowMap){
+  const reqs=m.rows.filter(r=>r.t==='r'),nj=CI(m,'norma'),aj=CI(m,'articulo');
+  list.forEach(u=>{
+    if(u._ref){const t=(rowMap&&rowMap.get(u._ref))||u._ref;if(t&&t.corr){u.corr=t.corr;u.sec=t.sec}}
+    delete u._ref;
+    if(u.corr&&reqs.some(r=>nz(r.corr)===nz(u.corr)))return;
+    const n=nz(u.norma),a=nz(u.articulo);if(!n)return;
+    let hit=reqs.filter(r=>nz(r.f[nj])===n&&nz(r.f[aj])===a);
+    if(hit.length!==1)hit=reqs.filter(r=>nz(r.f[nj])===n);
+    if(hit.length===1){u.corr=hit[0].corr;u.sec=hit[0].sec}else if(u.corr&&!/^\d/.test(u.corr))u.corr='';
+  });
+}
+
+// Fusión sin pérdida: actualiza por norma + artículo + interpretación, agrega lo nuevo en su posición y conserva lo del dashboard
+function mergeImport(m,res,o){
+  const out={upd:0,add:0,same:0,secAdd:0,map:new Map()};
+  const pool=new Map(),used=new Set();
+  m.rows.forEach(r=>{if(r.t!=='r')return;const k=rowKey(m,r.f);if(!pool.has(k))pool.set(k,[]);pool.get(k).push(r)});
+  const exJ=CI(m,'exig'),evJ=CI(m,'eval');
+  let cur='',lastSec=null;const lastIn={};
+  res.rows.forEach(x=>{
+    if(x.t==='s'){
+      const id=sidOf(x);if(!id)return;
+      let si=secIdx(m,id);
+      if(si<0){
+        const at=lastSec&&m.rows.includes(lastSec)?blockEnd(m,m.rows.indexOf(lastSec)):m.rows.length;
+        m.rows.splice(at,0,{t:'s',i:id,n:x.n,d:depthOf(id)});si=at;out.secAdd++;
+      }else if(o.textos&&x.n&&nz(x.n)!==nz(m.rows[si].n)&&nz(x.n)!==nz(id))m.rows[si].n=x.n;
+      lastSec=m.rows[si];cur=id;return;
+    }
+    const q=pool.get(rowKey(m,x.f));let t=null;
+    while(q&&q.length){const c=q.shift();if(!used.has(c)){t=c;break}}
+    if(t){
+      used.add(t);out.map.set(x,t);let ch=false;
+      m.cols.forEach((c,j)=>{
+        const v=String(x.f[j]||'').trim(),cv=String(t.f[j]||'').trim();if(!v)return;
+        if(j===exJ){if(o.textos&&v!==normExig(cv)){t.f[j]=v;ch=true;if(evJ>=0)t.f[evJ]=v==='Obligatoria'?(t.f[evJ]==='NO APLICA'?'':t.f[evJ]):'NO APLICA'}return}
+        if(j===evJ){if(v!=='NO APLICA'&&normExig(t.f[exJ])==='Obligatoria'&&v!==cv&&(o.eval||!cv)){t.f[j]=v;ch=true}return}
+        if(['resp','fecha','obs'].includes(c.k)||c.type==='date'){if(!cv){t.f[j]=v;ch=true}return}
+        if(o.textos&&nz(v)!==nz(cv)){t.f[j]=v;ch=true}
+      });
+      if(x.exDet&&x.exDet!==t.exDet&&exJ>=0&&normExig(x.exDet)===t.f[exJ]){t.exDet=x.exDet;ch=true}
+      ch?out.upd++:out.same++;
+      lastIn[cur]=t;
+    }else{
+      const nr={t:'r',corr:'',sec:cur||'1',f:x.f.slice(),plan:[]};if(x.exDet)nr.exDet=x.exDet;
+      const prev=lastIn[cur],si=cur?secIdx(m,cur):-1;
+      const at=prev&&m.rows.includes(prev)?m.rows.indexOf(prev)+1:(si>=0?si+1:m.rows.length);
+      m.rows.splice(at,0,nr);lastIn[cur]=nr;out.map.set(x,nr);out.add++;
+    }
+  });
+  const hit=new Set(out.map.values());
+  out.missing=m.rows.filter(r=>r.t==='r'&&!hit.has(r)).length;
+  rebuildCorrelatives(m);
   return out;
 }
 
@@ -1998,13 +2414,19 @@ function gridFlow(grids,name,updWs){
   for(const g of grids){res=parseGrid(g,m,true);if(res&&res.rows.length)break}
   if(!res||!res.rows.length)return toast('No encontré encabezados reconocibles (TEMA, NORMA, SUMILLA…) ni filas');
   const nr=res.rows.filter(r=>r.t==='r').length;
-  const importedUpds=updWs?parseSaintGobainUpdatesSheet(updWs,res.excelRowMap):[];
+  const importedUpds=updWs?parseSaintGobainUpdatesSheet(updWs,res.excelRowMap,m):[];
 
   dlg(`<h3 style="margin:0">Importar a «${esc(m.nombre)}»</h3>
-    <p>Archivo «${esc(name)}»: <b>${nr}</b> requisitos y <b>${res.rows.length-nr}</b> secciones del índice detectados${importedUpds.length?` + <b>${importedUpds.length}</b> actualizaciones vinculadas`:''}.</p>
+    <p style="margin:0">Archivo «${esc(name)}»: <b>${nr}</b> requisitos y <b>${res.rows.length-nr}</b> temas del índice${importedUpds.length?` + <b>${importedUpds.length}</b> registros de actualizaciones`:''}.</p>
     ${res.nw?`<label><input type="checkbox" name="nc" checked> Crear ${res.nw} columna(s) nueva(s)</label>`:''}
-    <label><input type="radio" name="md" value="rep" checked> Reemplazar el contenido de la matriz (recomendado para actualizar desde Excel Saint-Gobain)</label>
-    <label><input type="radio" name="md" value="add"> Agregar al final de la matriz actual</label>`,d=>{
+    <label style="border:1px solid var(--ac);border-radius:8px;padding:8px;background:var(--hd)"><input type="radio" name="md" value="mrg" checked> <b>Fusionar / actualizar (recomendado)</b><br>
+      <span class="mu">Reconoce cada requisito por norma + artículo + interpretación. Actualiza los textos con los del Excel, agrega los requisitos y temas nuevos en su posición, y <b>conserva</b> evaluaciones, responsables, observaciones, fechas, planes de acción y vínculos del dashboard. Nada se borra.</span>
+      <div style="margin:6px 0 0 20px;display:grid;gap:3px">
+        <label><input type="checkbox" name="tx" checked> Actualizar textos (tema, sumilla, interpretación, exigencia…) con los del Excel</label>
+        <label><input type="checkbox" name="ev"> Sobrescribir evaluaciones del dashboard con las del Excel (si no, solo completa las vacías)</label>
+      </div></label>
+    <label><input type="radio" name="md" value="rep"> Reemplazar todo el contenido <span style="color:#b91c1c">(borra evaluaciones, planes de acción y vínculos actuales)</span></label>
+    <label><input type="radio" name="md" value="add"> Agregar todo al final de la matriz actual</label>`,d=>{
     const nc=!d.querySelector('[name=nc]')||d.querySelector('[name=nc]').checked;
     const r2=nc?res:parseGrid(grids[0],m,false)||res;
     if(r2.cols.length>m.cols.length){
@@ -2013,14 +2435,32 @@ function gridFlow(grids,name,updWs){
     }
     r2.rows.forEach(r=>{if(r.t==='r')while(r.f.length<m.cols.length)r.f.push('')});
     const mode=d.querySelector('[name=md]:checked').value;
-    m.rows=mode==='rep'?r2.rows:m.rows.concat(r2.rows);
-    if(importedUpds.length)m.upd=mode==='rep'?importedUpds:importedUpds.concat(m.upd);
+    let msg='',rowMap=null;
+    if(mode==='mrg'){
+      const o=mergeImport(m,r2,{textos:d.querySelector('[name=tx]').checked,eval:d.querySelector('[name=ev]').checked});
+      rowMap=o.map;
+      msg=`Fusión: ${o.add} requisitos nuevos, ${o.upd} actualizados, ${o.same} sin cambios${o.secAdd?`, ${o.secAdd} temas nuevos`:''}${o.missing?` · ${o.missing} requisitos del dashboard no están en el Excel (se conservaron)`:''}`;
+    }else{
+      m.rows=mode==='rep'?r2.rows:m.rows.concat(r2.rows);
+      rebuildCorrelatives(m);
+      msg=`${nr} requisitos importados`;
+    }
+    if(importedUpds.length){
+      importedUpds.forEach(u=>completeUpd(m,u,u.sec));
+      linkUpdates(m,importedUpds,rowMap);
+      importedUpds.forEach(u=>completeUpd(m,u,u.sec));
+      if(mode==='rep')m.upd=importedUpds;
+      else{
+        const nu=importedUpds.filter(u=>!updExists(m.upd,u));
+        m.upd=nu.concat(m.upd).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+        msg+=` · ${nu.length} registros nuevos en el Control de Actualizaciones`;
+      }
+    }
     if(r2.metaFound?.actualizacion)setF(m,'Última actualización',r2.metaFound.actualizacion);
     else setF(m,'Última actualización',today());
-    if(r2.metaFound?.sede)setF(m,'Sede / Planta',r2.metaFound.sede);
-    rebuildCorrelatives(m);
+    if(r2.metaFound?.sede)setF(m,m.fields.some(f=>nz(f[0])===nz('Sede / Planta'))?'Sede / Planta':'Ámbito / sedes',r2.metaFound.sede);
     page=0;save();render();
-    toast(`${nr} requisitos importados correctamente`);
+    toast(msg);
   },'Importar');
 }
 
@@ -2041,7 +2481,7 @@ function expDlg(m){
   dlg(`<h3 style="margin:0">Exportar «${esc(m.nombre)}»</h3>
     <label>Formato de archivo<br>
       <select name="f" style="width:100%">
-        <option value="xlsx">Excel (.xlsx): Formato Saint-Gobain con Logo de la Empresa, Índice, KPIs, Planes de Acción y Control de Cambios</option>
+        <option value="xlsx">Excel (.xlsx): Formato Saint-Gobain con Logo de la Empresa, Índice, KPIs, Planes de Acción y Control de Actualizaciones</option>
         <option value="pdf">PDF: Listo para imprimir con Logo de la Empresa</option>
         <option value="csv">CSV</option>
         <option value="json">JSON (Respaldo editable)</option>
@@ -2050,7 +2490,7 @@ function expDlg(m){
     <label>Tamaño de hoja<br><select name="p" style="width:100%"><option value="a3">A3 horizontal</option><option value="a4">A4 horizontal</option></select></label>
     <div>Columnas a incluir</div>
     <div class="cks">${m.cols.map((c,i)=>`<label><input type="checkbox" name="cc" value="${i}" checked> ${esc(c.label)}</label>`).join('')}</div>
-    <label><input type="checkbox" name="u" checked> Incluir hojas de Índice, Planes de Acción, Control de Cambios y Guía (Excel)</label>`,d=>{
+    <label><input type="checkbox" name="u" checked> Incluir hojas de Índice, Planes de Acción, Control de Actualizaciones y Guía (Excel)</label>`,d=>{
     runExport(m,d.querySelector('[name=f]').value,{
       paper:d.querySelector('[name=p]').value,
       cols:[...d.querySelectorAll('[name=cc]:checked')].map(x=>+x.value),
@@ -2258,9 +2698,9 @@ async function xlsxBlob(m,o){
 
     // Hoja 4: Control de Cambios (mismo encabezado que la matriz)
     if(m.upd.length){
-      const u=wb.addWorksheet('Control de Cambios');
+      const u=wb.addWorksheet('Control de Actualizaciones');
       u.columns=[{width:14},{width:22},{width:16},{width:20}].concat(m.cols.map(c=>({width:c.w})));
-      const h=u.addRow(['CORRELATIVO','PERIODO','FECHA DEL CAMBIO','TIPO DE CAMBIO'].concat(m.cols.map(c=>c.label)));
+      const h=u.addRow(['CORRELATIVO','PERIODO','FECHA DE PUBLICACIÓN','TIPO DE ACTUALIZACIÓN'].concat(m.cols.map(c=>c.label)));
       h.eachCell(c=>{c.font=fnt({bold:true,color:{argb:'FFFFFFFF'}});c.fill=fill(ac);c.border=bd;c.alignment={wrapText:true,vertical:'middle',horizontal:'center'}});
       u.views=[{state:'frozen',ySplit:1}];
       m.upd.forEach(x=>{completeUpd(m,x);u.addRow([x.corr,x.periodo,ISO_RE.test(x.fecha)?new Date(x.fecha+'T12:00:00Z'):x.fecha,x.tipoCambio].concat(m.cols.map((c,j)=>c.type==='date'&&ISO_RE.test(x.f[j]||'')?new Date(x.f[j]+'T12:00:00Z'):(x.f[j]||''))))
